@@ -9,7 +9,7 @@ export default function CategoryTiles() {
         {categories.map((cat) => (
           <a
             key={cat.slug}
-            href={`#${cat.slug}`}
+            href={`/produits#${cat.slug}`}
             className="group relative flex min-h-52 items-end overflow-hidden rounded-2xl border border-ink-700/60 p-6 transition-transform duration-300 hover:-translate-y-1"
             style={{
               background: `linear-gradient(135deg, ${cat.art.from}, ${cat.art.to} 80%)`,
