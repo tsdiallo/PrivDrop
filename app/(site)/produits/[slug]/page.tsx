@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
 import ProductCard from "@/components/ProductCard";
+import Stars from "@/components/Stars";
 import { formatPrice, getProduct, getProductsByCategory, products } from "@/lib/products";
 
 interface Props {
@@ -52,7 +53,7 @@ export default async function ProduitPage({ params }: Props) {
           Boutique
         </Link>
         <span className="mx-2">/</span>
-        <Link href={`/produits#${product.categorySlug}`} className="hover:text-bone-100">
+        <Link href={`/produits?cat=${product.categorySlug}`} className="hover:text-bone-100">
           {product.category}
         </Link>
       </nav>
@@ -80,6 +81,9 @@ export default async function ProduitPage({ params }: Props) {
         <div className="flex flex-col">
           <p className="text-xs uppercase tracking-[0.3em] text-gold-400">{product.category}</p>
           <h1 className="mt-2 font-display text-4xl tracking-wide sm:text-5xl">{product.title}</h1>
+          <div className="mt-3">
+            <Stars stars={product.rating.stars} count={product.rating.count} />
+          </div>
           <div className="mt-4 flex items-baseline gap-3">
             <span className="text-3xl font-semibold text-gold-400">
               {formatPrice(product.priceEur)}

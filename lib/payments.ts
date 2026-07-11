@@ -11,6 +11,7 @@
 // CinetPay), pas du retour navigateur.
 
 import type { Product } from "./products";
+import { getSecret } from "./settings";
 
 export type PaymentMethod = "card" | "momo" | "paypal";
 
@@ -53,11 +54,18 @@ function newReference(): string {
 export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSession> {
   const reference = newReference();
 
-  if (input.method === "card" && process.env.STRIPE_SECRET_KEY) {
-    return stripeSession(input, reference);
+  // Clés lues dans le magasin de réglages (back office → Intégrations API),
+  // avec repli sur les variables d'environnement.
+  if (input.method === "card") {
+    const stripeKey = await getSecret("STRIPE_SECRET_KEY");
+    if (stripeKey) return stripeSession(input, reference, stripeKey);
   }
-  if (input.method === "momo" && process.env.CINETPAY_API_KEY && process.env.CINETPAY_SITE_ID) {
-    return cinetpaySession(input, reference);
+  if (input.method === "momo") {
+    const [apiKey, siteId] = await Promise.all([
+      getSecret("CINETPAY_API_KEY"),
+      getSecret("CINETPAY_SITE_ID"),
+    ]);
+    if (apiKey && siteId) return cinetpaySession(input, reference, apiKey, siteId);
   }
 
   // Mode démo : aucun prestataire configuré pour ce moyen de paiement.
@@ -70,7 +78,11 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
 
 // --- Stripe Checkout (https://docs.stripe.com/api/checkout/sessions/create) ---
 
-async function stripeSession(input: CheckoutInput, reference: string): Promise<CheckoutSession> {
+async function stripeSession(
+  input: CheckoutInput,
+  reference: string,
+  secretKey: string,
+): Promise<CheckoutSession> {
   const params = new URLSearchParams({
     mode: "payment",
     client_reference_id: reference,
@@ -88,7 +100,7 @@ async function stripeSession(input: CheckoutInput, reference: string): Promise<C
   const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+      Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: params,
@@ -102,7 +114,12 @@ async function stripeSession(input: CheckoutInput, reference: string): Promise<C
 
 // --- CinetPay (https://docs.cinetpay.com) ---
 
-async function cinetpaySession(input: CheckoutInput, reference: string): Promise<CheckoutSession> {
+async function cinetpaySession(
+  input: CheckoutInput,
+  reference: string,
+  apiKey: string,
+  siteId: string,
+): Promise<CheckoutSession> {
   // CinetPay encaisse en XOF/XAF : conversion EUR → XOF à taux fixe ici,
   // à remplacer par la devise du marché une fois le multi-devises en place.
   const XOF_PER_EUR = 655.957;
@@ -112,8 +129,8 @@ async function cinetpaySession(input: CheckoutInput, reference: string): Promise
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      apikey: process.env.CINETPAY_API_KEY,
-      site_id: process.env.CINETPAY_SITE_ID,
+      apikey: apiKey,
+      site_id: siteId,
       transaction_id: reference,
       amount: amountXof,
       currency: "XOF",

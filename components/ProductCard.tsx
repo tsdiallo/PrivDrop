@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Stars from "./Stars";
 import { useCart } from "@/lib/cart";
 import { formatPrice, type Product } from "@/lib/products";
 
@@ -39,6 +40,9 @@ export default function ProductCard({ product }: { product: Product }) {
         <div className="p-4 pb-0">
           <p className="text-xs uppercase tracking-wider text-bone-300">{product.category}</p>
           <h3 className="mt-1 font-medium">{product.title}</h3>
+          <div className="mt-1">
+            <Stars stars={product.rating.stars} count={product.rating.count} size="text-xs" />
+          </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-lg font-semibold text-gold-400">
               {formatPrice(product.priceEur)}
