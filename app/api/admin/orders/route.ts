@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isAuthenticated } from "@/lib/admin-auth";
+import { listOrders, updateOrder, type OrderStatus } from "@/lib/orders-server";
+
+const STATUSES: OrderStatus[] = ["pending", "paid", "shipped", "delivered", "cancelled"];
+
+export async function GET(request: NextRequest) {
+  if (!(await isAuthenticated(request))) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+  return NextResponse.json({ orders: await listOrders() });
+}
+
+export async function PATCH(request: NextRequest) {
+  if (!(await isAuthenticated(request))) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+  let payload: { reference?: string; status?: OrderStatus; tracking?: string };
+  try {
+    payload = (await request.json()) as typeof payload;
+  } catch {
+    return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
+  }
+  if (!payload.reference) {
+    return NextResponse.json({ error: "Référence manquante" }, { status: 400 });
+  }
+  if (payload.status && !STATUSES.includes(payload.status)) {
+    return NextResponse.json({ error: "Statut inconnu" }, { status: 400 });
+  }
+
+  const patch: { status?: OrderStatus; tracking?: string } = {};
+  if (payload.status) patch.status = payload.status;
+  if (typeof payload.tracking === "string") patch.tracking = payload.tracking.trim();
+
+  const updated = await updateOrder(payload.reference, patch);
+  if (!updated) {
+    return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
+  }
+  return NextResponse.json({ orders: await listOrders() });
+}

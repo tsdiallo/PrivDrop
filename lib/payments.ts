@@ -142,7 +142,7 @@ async function cinetpaySession(
       customer_city: input.customer.city,
       customer_country: input.customer.country,
       return_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}`,
-      notify_url: `${input.origin}/api/checkout/webhook/cinetpay`,
+      notify_url: `${input.origin}/api/webhooks/cinetpay`,
       channels: "MOBILE_MONEY",
     }),
   });

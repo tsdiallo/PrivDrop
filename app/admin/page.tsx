@@ -11,27 +11,57 @@ interface Group {
   settings: { key: string; source: "store" | "env" | null }[];
 }
 
+interface OrderSummary {
+  status: "pending" | "paid" | "shipped" | "delivered" | "cancelled";
+  totalEur: number;
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [groups, setGroups] = useState<Group[] | null>(null);
+  const [orders, setOrders] = useState<OrderSummary[] | null>(null);
 
   useEffect(() => {
     (async () => {
-      const res = await fetch("/api/admin/settings");
-      if (res.status === 401) {
+      const [settingsRes, ordersRes] = await Promise.all([
+        fetch("/api/admin/settings"),
+        fetch("/api/admin/orders"),
+      ]);
+      if (settingsRes.status === 401) {
         router.replace("/admin/login");
         return;
       }
-      const data = (await res.json()) as { groups: Group[] };
-      setGroups(data.groups);
-    })().catch(() => setGroups([]));
+      setGroups(((await settingsRes.json()) as { groups: Group[] }).groups);
+      setOrders(((await ordersRes.json()) as { orders: OrderSummary[] }).orders);
+    })().catch(() => {
+      setGroups([]);
+      setOrders([]);
+    });
   }, [router]);
 
   const soldOut = products.filter((p) => p.badge === "soldout").length;
   const integrations = groups?.flatMap((g) => (g.id === "securite" ? [] : g.settings)) ?? [];
   const configured = integrations.filter((s) => s.source !== null).length;
+  const cashed = orders?.filter((o) => o.status !== "pending" && o.status !== "cancelled") ?? [];
+  const revenue = cashed.reduce((sum, o) => sum + o.totalEur, 0);
 
   const cards = [
+    {
+      label: "Commandes",
+      value: orders ? String(orders.length) : "…",
+      href: "/admin/commandes",
+    },
+    {
+      label: "CA encaissé",
+      value: orders
+        ? new Intl.NumberFormat("fr-FR", {
+            style: "currency",
+            currency: "EUR",
+            minimumFractionDigits: 0,
+          }).format(revenue)
+        : "…",
+      href: "/admin/commandes",
+    },
     { label: "Produits au catalogue", value: String(products.length), href: "/admin/produits" },
     { label: "En rupture", value: String(soldOut), href: "/admin/produits" },
     {
@@ -44,7 +74,7 @@ export default function AdminDashboard() {
   return (
     <div className="max-w-4xl">
       <h1 className="font-display text-4xl tracking-wide">Tableau de bord</h1>
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((card) => (
           <Link
             key={card.label}
