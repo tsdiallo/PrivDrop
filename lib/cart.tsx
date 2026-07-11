@@ -14,8 +14,7 @@ import { products, type Product } from "./products";
 // À l'intégration paiement, le checkout lira ces lignes pour créer la
 // session Stripe / CinetPay côté serveur.
 
-export const FREE_SHIPPING_THRESHOLD_EUR = 80;
-export const SHIPPING_EUR = 6.9;
+export { FREE_SHIPPING_THRESHOLD_EUR, SHIPPING_EUR } from "./shipping";
 
 interface StoredLine {
   productId: string;
@@ -49,6 +48,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
+      // Hydratation depuis localStorage après montage : un initialiseur
+      // paresseux provoquerait un mismatch SSR (window absent au prerender).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (raw) setStored(JSON.parse(raw));
     } catch {
       /* stockage indisponible : panier en mémoire seulement */

@@ -5,7 +5,7 @@ import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/products";
 
 export default function AddToCart({ product }: { product: Product }) {
-  const { add, setQty, lines, open } = useCart();
+  const { setQty, lines, open } = useCart();
   const [qty, setLocalQty] = useState(1);
   const soldOut = product.badge === "soldout";
 

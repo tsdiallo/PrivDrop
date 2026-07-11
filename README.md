@@ -10,6 +10,11 @@ Boutique e-commerce premium de dropshipping centrée sur la culture **Shonen**
 - 🔌 Le catalogue est servi par des données mock ([`lib/products.ts`](lib/products.ts)) ;
   la couche de données est prête à être rebranchée sur l'API Shopify Storefront
   (GraphQL) sans toucher aux composants.
+- 💳 Checkout complet : formulaire de livraison, création de session côté
+  serveur ([`app/api/checkout`](app/api/checkout/route.ts)) avec abstraction
+  de prestataires ([`lib/payments.ts`](lib/payments.ts)) — Stripe (CB, wallets)
+  et CinetPay (Orange Money, MTN MoMo, Wave). Sans clés API (`.env.example`),
+  le flux tourne en **mode démo** jusqu'à la page de confirmation.
 
 ## Démarrer
 

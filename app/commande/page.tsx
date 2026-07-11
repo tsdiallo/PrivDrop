@@ -1,26 +1,114 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FREE_SHIPPING_THRESHOLD_EUR, SHIPPING_EUR, useCart } from "@/lib/cart";
+import { saveOrder } from "@/lib/orders";
+import type { PaymentMethod } from "@/lib/payments";
 import { formatPrice } from "@/lib/products";
 
-// Récapitulatif de commande. Les moyens de paiement sont présentés mais
-// inactifs : l'étape suivante branche Stripe (CB, Apple Pay) et
-// CinetPay/PayDunya (Orange Money, MTN MoMo, Wave) sur ce même écran.
+// Checkout : coordonnées de livraison + choix du moyen de paiement.
+// La session est créée côté serveur (/api/checkout) qui relit les prix du
+// catalogue ; sans clés Stripe/CinetPay configurées, le flux tourne en mode
+// démo et redirige directement vers la confirmation.
 
-const paymentMethods = [
+const paymentMethods: { id: PaymentMethod; label: string; via: string }[] = [
   { id: "card", label: "Carte bancaire · Apple Pay · Google Pay", via: "via Stripe" },
   { id: "momo", label: "Orange Money · MTN MoMo · Wave", via: "via CinetPay" },
   { id: "paypal", label: "PayPal", via: "" },
 ];
 
+const emptyCustomer = {
+  email: "",
+  name: "",
+  address: "",
+  city: "",
+  country: "",
+  phone: "",
+};
+
+const fields: { key: keyof typeof emptyCustomer; label: string; type: string; span?: boolean }[] = [
+  { key: "name", label: "Nom complet", type: "text" },
+  { key: "email", label: "E-mail", type: "email" },
+  { key: "address", label: "Adresse", type: "text", span: true },
+  { key: "city", label: "Ville", type: "text" },
+  { key: "country", label: "Pays", type: "text" },
+  { key: "phone", label: "Téléphone (requis pour mobile money)", type: "tel", span: true },
+];
+
 export default function CommandePage() {
-  const { lines, subtotalEur } = useCart();
-  const [method, setMethod] = useState("card");
+  const router = useRouter();
+  const { lines, subtotalEur, clear } = useCart();
+  const [method, setMethod] = useState<PaymentMethod>("card");
+  const [customer, setCustomer] = useState(emptyCustomer);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const shipping = subtotalEur >= FREE_SHIPPING_THRESHOLD_EUR ? 0 : SHIPPING_EUR;
   const total = subtotalEur + shipping;
+
+  async function pay() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
+          method,
+          customer,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        reference: string;
+        url: string;
+        demo: boolean;
+        subtotalEur: number;
+        shippingEur: number;
+        totalEur: number;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Une erreur est survenue, réessaie.");
+        return;
+      }
+
+      saveOrder({
+        reference: data.reference,
+        createdAt: new Date().toISOString(),
+        lines: lines.map((l) => ({
+          title: l.product.title,
+          qty: l.qty,
+          priceEur: l.product.priceEur,
+          glyph: l.product.art.glyph,
+          artFrom: l.product.art.from,
+          artTo: l.product.art.to,
+        })),
+        subtotalEur: data.subtotalEur,
+        shippingEur: data.shippingEur,
+        totalEur: data.totalEur,
+        method,
+        customer: {
+          name: customer.name,
+          email: customer.email,
+          city: customer.city,
+          country: customer.country,
+        },
+      });
+      clear();
+      if (data.demo) {
+        router.push(new URL(data.url).pathname + new URL(data.url).search);
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch {
+      setError("Connexion impossible, vérifie ton réseau et réessaie.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   if (lines.length === 0) {
     return (
@@ -40,7 +128,13 @@ export default function CommandePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
       <h1 className="font-display text-5xl tracking-wide sm:text-6xl">Commande</h1>
-      <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_24rem]">
+      <form
+        className="mt-10 grid gap-10 lg:grid-cols-[1fr_24rem]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void pay();
+        }}
+      >
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-bone-300">
             Récapitulatif
@@ -68,6 +162,29 @@ export default function CommandePage() {
               </li>
             ))}
           </ul>
+
+          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wider text-bone-300">
+            Livraison
+          </h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {fields.map((field) => (
+              <label
+                key={field.key}
+                className={`block text-sm ${field.span ? "sm:col-span-2" : ""}`}
+              >
+                <span className="text-bone-300">{field.label}</span>
+                <input
+                  type={field.type}
+                  required
+                  value={customer[field.key]}
+                  onChange={(e) =>
+                    setCustomer((prev) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-ink-700 bg-ink-950 px-4 py-2.5 outline-none transition-colors focus:border-gold-500"
+                />
+              </label>
+            ))}
+          </div>
 
           <h2 className="mt-10 text-sm font-semibold uppercase tracking-wider text-bone-300">
             Moyen de paiement
@@ -115,18 +232,18 @@ export default function CommandePage() {
             </div>
           </dl>
           <button
-            type="button"
-            disabled
-            title="Le paiement sera activé à l'intégration Stripe / CinetPay"
-            className="mt-6 w-full cursor-not-allowed rounded-full bg-ink-700 py-3 font-medium text-bone-300"
+            type="submit"
+            disabled={submitting}
+            className="mt-6 w-full rounded-full bg-blood-600 py-3 font-medium transition-colors hover:bg-blood-500 disabled:cursor-wait disabled:bg-ink-700 disabled:text-bone-300"
           >
-            Payer {formatPrice(total)}
+            {submitting ? "Redirection…" : `Payer ${formatPrice(total)}`}
           </button>
+          {error && <p className="mt-3 text-center text-sm text-blood-400">{error}</p>}
           <p className="mt-3 text-center text-[11px] text-bone-300">
-            Paiement bientôt disponible — intégration Stripe &amp; CinetPay en cours.
+            Paiement sécurisé — CB, Apple Pay &amp; mobile money. Retours 30 jours.
           </p>
         </aside>
-      </div>
+      </form>
     </div>
   );
 }
