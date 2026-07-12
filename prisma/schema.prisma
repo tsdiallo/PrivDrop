@@ -139,8 +139,10 @@ model Order {
   subtotalEur Float
   shippingEur Float
   totalEur    Float
-  tracking    String?
-  items       OrderItem[]
+  tracking      String?
+  internalNotes String      @default("")
+  items         OrderItem[]
+  returnRequests ReturnRequest[]
 }
 
 model OrderItem {
@@ -229,4 +231,17 @@ model AuditLog {
   summary   String
   before    String?
   after     String?
+}
+
+// --- Retours (Phase C) ---
+
+model ReturnRequest {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reason     String
+  status     String   @default("requested") // requested | approved | refused | refunded
+  adminNotes String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }

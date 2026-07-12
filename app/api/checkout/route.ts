@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProductsByIds } from "@/lib/catalog";
 import { createOrder } from "@/lib/orders-server";
+import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSessionUser } from "@/lib/users-server";
 import { createCheckoutSession, type CheckoutCustomer, type PaymentMethod } from "@/lib/payments";
 import { effectivePrice } from "@/lib/products";
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
     // webhook du prestataire (jamais du retour navigateur). Rattachée au
     // compte client si une session est ouverte.
     const sessionUser = await getSessionUser(request);
-    await createOrder({
+    const order = await createOrder({
       reference: session.reference,
       status: session.demo ? "paid" : "pending",
       demo: session.demo,
@@ -119,6 +120,9 @@ export async function POST(request: NextRequest) {
       shippingEur,
       totalEur: subtotalEur + shippingEur,
     });
+    if (order.status === "paid") {
+      void sendOrderPaidEmail(order).catch(() => undefined);
+    }
 
     return NextResponse.json({
       reference: session.reference,

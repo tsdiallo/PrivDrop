@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getOrderByReference, updateOrder } from "@/lib/orders-server";
+import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSecret } from "@/lib/settings";
 
 // Webhook Stripe : source de vérité de l'encaissement CB / wallets.
@@ -51,7 +52,8 @@ export async function POST(request: NextRequest) {
   const order = reference ? await getOrderByReference(reference) : undefined;
   if (order?.status === "pending") {
     if (event.type === "checkout.session.completed") {
-      await updateOrder(order.reference, { status: "paid" });
+      const paid = await updateOrder(order.reference, { status: "paid" });
+      if (paid) void sendOrderPaidEmail(paid).catch(() => undefined);
     } else if (event.type === "checkout.session.expired") {
       await updateOrder(order.reference, { status: "cancelled" });
     }

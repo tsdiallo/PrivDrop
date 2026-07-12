@@ -5,7 +5,11 @@
 // (expédition, suivi). Les lignes portent un snapshot du titre et du prix
 // à l'achat : les changements ultérieurs du catalogue ne les affectent pas.
 
-import type { Order as OrderRow, OrderItem as OrderItemRow } from "@prisma/client";
+import type {
+  Order as OrderRow,
+  OrderItem as OrderItemRow,
+  ReturnRequest as ReturnRow,
+} from "@prisma/client";
 import { db } from "./db";
 import type { CheckoutCustomer, PaymentMethod } from "./payments";
 
@@ -36,9 +40,24 @@ export interface ServerOrder {
   shippingEur: number;
   totalEur: number;
   tracking: string | null;
+  internalNotes: string;
+  returnRequest: ReturnRequestData | null;
 }
 
-function mapOrder(row: OrderRow & { items: OrderItemRow[] }): ServerOrder {
+export type ReturnStatus = "requested" | "approved" | "refused" | "refunded";
+
+export interface ReturnRequestData {
+  id: string;
+  status: ReturnStatus;
+  reason: string;
+  adminNotes: string;
+  createdAt: string;
+}
+
+function mapOrder(
+  row: OrderRow & { items: OrderItemRow[]; returnRequests?: ReturnRow[] },
+): ServerOrder {
+  const ret = row.returnRequests?.[0];
   return {
     reference: row.reference,
     createdAt: row.createdAt.toISOString(),
@@ -67,19 +86,29 @@ function mapOrder(row: OrderRow & { items: OrderItemRow[] }): ServerOrder {
     shippingEur: row.shippingEur,
     totalEur: row.totalEur,
     tracking: row.tracking,
+    internalNotes: row.internalNotes,
+    returnRequest: ret
+      ? {
+          id: ret.id,
+          status: ret.status as ReturnStatus,
+          reason: ret.reason,
+          adminNotes: ret.adminNotes,
+          createdAt: ret.createdAt.toISOString(),
+        }
+      : null,
   };
 }
 
 export async function listOrders(): Promise<ServerOrder[]> {
   const rows = await db.order.findMany({
-    include: { items: true },
+    include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } },
     orderBy: { createdAt: "desc" },
   });
   return rows.map(mapOrder);
 }
 
 export async function getOrderByReference(reference: string): Promise<ServerOrder | undefined> {
-  const row = await db.order.findUnique({ where: { reference }, include: { items: true } });
+  const row = await db.order.findUnique({ where: { reference }, include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } } });
   return row ? mapOrder(row) : undefined;
 }
 
@@ -122,21 +151,54 @@ export async function createOrder(input: {
         })),
       },
     },
-    include: { items: true },
+    include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } },
   });
   return mapOrder(row);
 }
 
 export async function updateOrder(
   reference: string,
-  patch: Partial<Pick<ServerOrder, "status" | "tracking">>,
+  patch: Partial<Pick<ServerOrder, "status" | "tracking" | "internalNotes">>,
 ): Promise<ServerOrder | undefined> {
   const existing = await db.order.findUnique({ where: { reference } });
   if (!existing) return undefined;
   const row = await db.order.update({
     where: { reference },
     data: patch,
-    include: { items: true },
+    include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } },
   });
   return mapOrder(row);
+}
+
+// --- Retours ---
+
+export async function createReturnRequest(
+  reference: string,
+  reason: string,
+): Promise<ReturnRequestData | undefined> {
+  const order = await db.order.findUnique({
+    where: { reference },
+    include: { returnRequests: { where: { status: { in: ["requested", "approved"] } } } },
+  });
+  if (!order || order.returnRequests.length > 0) return undefined;
+  const row = await db.returnRequest.create({
+    data: { orderId: order.id, reason },
+  });
+  return {
+    id: row.id,
+    status: row.status as ReturnStatus,
+    reason: row.reason,
+    adminNotes: row.adminNotes,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function updateReturnRequest(
+  id: string,
+  patch: { status?: ReturnStatus; adminNotes?: string },
+): Promise<boolean> {
+  const existing = await db.returnRequest.findUnique({ where: { id } });
+  if (!existing) return false;
+  await db.returnRequest.update({ where: { id }, data: patch });
+  return true;
 }

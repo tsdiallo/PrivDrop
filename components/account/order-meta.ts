@@ -21,7 +21,28 @@ export interface CustomerOrder {
   shippingEur: number;
   totalEur: number;
   tracking: string | null;
+  returnRequest: {
+    status: "requested" | "approved" | "refused" | "refunded";
+    reason: string;
+    createdAt: string;
+  } | null;
 }
+
+export const returnStatusMeta: Record<
+  NonNullable<CustomerOrder["returnRequest"]>["status"],
+  { label: string; className: string }
+> = {
+  requested: {
+    label: "Retour demandé — en cours d'examen",
+    className: "bg-gold-500/15 text-gold-400",
+  },
+  approved: {
+    label: "Retour approuvé — renvoie le colis",
+    className: "bg-blood-600/15 text-blood-400",
+  },
+  refused: { label: "Retour refusé", className: "bg-ink-700 text-bone-300/60" },
+  refunded: { label: "Remboursée", className: "bg-emerald-500/15 text-emerald-400" },
+};
 
 export const statusMeta: Record<OrderStatus, { label: string; className: string }> = {
   pending: { label: "En attente de paiement", className: "bg-ink-700 text-bone-300" },

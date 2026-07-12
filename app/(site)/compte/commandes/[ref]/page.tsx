@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   formatDate,
   methodLabel,
+  returnStatusMeta,
   statusMeta,
   type CustomerOrder,
 } from "@/components/account/order-meta";
@@ -153,6 +154,8 @@ export default function DetailCommandePage() {
         </div>
       )}
 
+      <ReturnBlock order={order} onCreated={(r) => setOrder({ ...order, returnRequest: r })} />
+
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <ul className="divide-y divide-ink-700/60 rounded-2xl border border-ink-700/60 bg-ink-900">
           {order.lines.map((line) => {
@@ -238,6 +241,116 @@ export default function DetailCommandePage() {
           </button>
         </aside>
       </div>
+    </div>
+  );
+}
+
+// --- Retours ---------------------------------------------------------------
+
+function ReturnBlock({
+  order,
+  onCreated,
+}: {
+  order: CustomerOrder;
+  onCreated: (r: NonNullable<CustomerOrder["returnRequest"]>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const eligible =
+    ["paid", "shipped", "delivered"].includes(order.status) && !order.returnRequest;
+
+  if (order.returnRequest) {
+    const meta = returnStatusMeta[order.returnRequest.status];
+    return (
+      <div className="mt-6 rounded-2xl border border-ink-700/60 bg-ink-900 p-4 text-sm">
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>
+          {meta.label}
+        </span>
+        <p className="mt-2 text-bone-300">Motif : {order.returnRequest.reason}</p>
+        {order.returnRequest.status === "approved" && (
+          <p className="mt-1 text-bone-300">
+            Renvoie le colis dans son emballage d&apos;origine — le remboursement part sous 14
+            jours après réception.
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (!eligible) return null;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/account/returns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference: order.reference, reason }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        returnRequest?: NonNullable<CustomerOrder["returnRequest"]>;
+      };
+      if (!res.ok || !data.returnRequest) {
+        setError(data.error ?? "Demande impossible, réessaie.");
+        return;
+      }
+      onCreated(data.returnRequest);
+    } catch {
+      setError("Connexion impossible, réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 text-sm">
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="text-bone-300 underline-offset-2 hover:text-bone-100 hover:underline"
+        >
+          Un problème avec cette commande ? Demander un retour (30 jours)
+        </button>
+      ) : (
+        <form
+          onSubmit={submit}
+          className="rounded-2xl border border-ink-700/60 bg-ink-900 p-4"
+        >
+          <p className="font-medium">Demande de retour</p>
+          <textarea
+            required
+            minLength={10}
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Explique le problème (article endommagé, taille, erreur…) — 10 caractères min."
+            className="mt-2 w-full rounded-xl border border-ink-700 bg-ink-950 px-4 py-3 outline-none transition-colors placeholder:text-bone-300/50 focus:border-gold-500"
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-full bg-blood-600 px-6 py-2 font-medium transition-colors hover:bg-blood-500 disabled:bg-ink-700 disabled:text-bone-300"
+            >
+              {busy ? "Envoi…" : "Envoyer la demande"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-bone-300 hover:text-bone-100"
+            >
+              Annuler
+            </button>
+            {error && <span className="text-blood-400">{error}</span>}
+          </div>
+        </form>
+      )}
     </div>
   );
 }

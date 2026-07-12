@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrderByReference, updateOrder } from "@/lib/orders-server";
+import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSecret } from "@/lib/settings";
 
 // Webhook CinetPay (notify_url) : à la notification, on ne fait JAMAIS
@@ -46,7 +47,8 @@ export async function POST(request: NextRequest) {
   const check = (await res.json()) as { code?: string; data?: { status?: string } };
 
   if (check.code === "00" && check.data?.status === "ACCEPTED") {
-    await updateOrder(reference, { status: "paid" });
+    const paid = await updateOrder(reference, { status: "paid" });
+    if (paid) void sendOrderPaidEmail(paid).catch(() => undefined);
   } else if (check.data?.status === "REFUSED") {
     await updateOrder(reference, { status: "cancelled" });
   }

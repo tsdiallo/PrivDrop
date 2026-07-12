@@ -136,6 +136,25 @@ export const settingGroups: SettingGroup[] = [
     ],
   },
   {
+    id: "emails",
+    title: "E-mails transactionnels",
+    description:
+      "Confirmation de commande et avis d'expédition envoyés automatiquement via Resend (resend.com — offre gratuite). Sans clés, les envois sont simplement ignorés.",
+    settings: [
+      {
+        key: "RESEND_API_KEY",
+        label: "Resend — API key",
+        help: "resend.com → API Keys (re_…)",
+      },
+      {
+        key: "EMAIL_FROM",
+        label: "Expéditeur",
+        help: "Adresse vérifiée chez Resend, ex. PrivDrop <commandes@ton-domaine.com>",
+        isPublic: true,
+      },
+    ],
+  },
+  {
     id: "livraison",
     title: "Livraison & suivi",
     description: "Suivi des colis multi-transporteurs affiché sur le compte client.",
