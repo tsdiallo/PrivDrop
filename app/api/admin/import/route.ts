@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       seoTitle: null,
       seoDescription: null,
       art,
-      images: [],
+      images: input.images,
       variants: input.variants.map((title) => ({
         title,
         sku: null,

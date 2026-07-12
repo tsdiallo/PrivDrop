@@ -45,6 +45,10 @@ export const importInputSchema = z.object({
   priceEur: z.number().positive("Prix de vente requis"),
   description: z.string().trim().min(10, "Description trop courte"),
   variants: z.array(z.string().trim().min(1).max(60)).max(50).default([]),
+  images: z
+    .array(z.object({ url: z.string().url(), alt: z.string().max(200).default("") }))
+    .max(12)
+    .default([]),
   publish: z.boolean().default(false),
 });
 export type ImportInputPayload = z.infer<typeof importInputSchema>;

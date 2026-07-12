@@ -58,6 +58,57 @@ export default function AdminImportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; title: string } | null>(null);
+  const [images, setImages] = useState<string[]>([]);
+  const [fetching, setFetching] = useState(false);
+  const [fetchStatus, setFetchStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function prefillFromApi() {
+    setFetching(true);
+    setFetchStatus(null);
+    try {
+      const res = await fetch("/api/admin/import/fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: form.url }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        source?: string;
+        reason?: string;
+        prefill?: {
+          title: string;
+          description: string;
+          costEur: number | null;
+          supplierSku: string;
+          images: string[];
+          variants: string[];
+          note: string;
+        };
+      };
+      if (!data.ok || !data.prefill) {
+        setFetchStatus({ ok: false, text: `${data.source ?? ""} : ${data.reason ?? "échec"}` });
+        return;
+      }
+      const p = data.prefill;
+      setForm((f) => ({
+        ...f,
+        title: p.title || f.title,
+        description: p.description || f.description,
+        costEur: p.costEur !== null ? String(p.costEur) : f.costEur,
+        supplierSku: p.supplierSku || f.supplierSku,
+        variants: p.variants.join(", ") || f.variants,
+      }));
+      setImages(p.images);
+      setFetchStatus({
+        ok: true,
+        text: `Pré-rempli depuis ${data.source} — ${p.images.length} image(s) récupérée(s). ${p.note}`,
+      });
+    } catch {
+      setFetchStatus({ ok: false, text: "Connexion au connecteur impossible" });
+    } finally {
+      setFetching(false);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -108,6 +159,7 @@ export default function AdminImportPage() {
             .split(",")
             .map((v) => v.trim())
             .filter(Boolean),
+          images: images.map((url) => ({ url, alt: form.title })),
           publish: form.publish,
         }),
       });
@@ -156,6 +208,8 @@ export default function AdminImportPage() {
                 variants: "",
               }));
               setPriceTouched(false);
+              setImages([]);
+              setFetchStatus(null);
             }}
             className="rounded-full border border-gold-500/50 px-6 py-2.5 text-sm text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950"
           >
@@ -170,10 +224,15 @@ export default function AdminImportPage() {
     <div className="max-w-2xl">
       <h1 className="font-display text-4xl tracking-wide">Import produit</h1>
       <p className="mt-2 text-sm text-bone-300">
-        Colle l&apos;URL du produit chez ton fournisseur, saisis les coûts — le prix de vente
-        est suggéré par ta règle de markup (×{markup}). Le produit est créé en brouillon avec
-        son sourcing. Avec les clés API fournisseurs (Intégrations API), les champs se
-        pré-rempliront automatiquement.
+        Colle l&apos;URL du produit chez ton fournisseur — avec tes clés{" "}
+        <Link href="/admin/integrations" className="text-gold-400 hover:underline">
+          CJdropshipping
+        </Link>{" "}
+        (e-mail + API key), « Pré-remplir via l&apos;API » récupère titre, coût, images et
+        variantes. Le prix de vente est suggéré par ta règle de markup (×{markup}) et le
+        produit est créé en brouillon avec son sourcing. À savoir : DSers et Importify sont
+        des apps Shopify sans API publique — leur équivalent ici est ce connecteur CJ, et
+        l&apos;API officielle AliExpress (app développeur approuvée requise) pour la suite.
       </p>
 
       {suppliers.length === 0 ? (
@@ -188,18 +247,44 @@ export default function AdminImportPage() {
         <form onSubmit={submit} className="mt-8 space-y-4">
           <label className="block text-sm">
             <span className="text-bone-300">URL du produit fournisseur</span>
-            <input
-              type="url"
-              required
-              placeholder="https://fr.aliexpress.com/item/…"
-              value={form.url}
-              onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
-              className={`${inputCls} font-mono text-xs`}
-            />
+            <div className="flex gap-2">
+              <input
+                type="url"
+                required
+                placeholder="https://cjdropshipping.com/product/…-p-000000.html"
+                value={form.url}
+                onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
+                className={`${inputCls} flex-1 font-mono text-xs`}
+              />
+              <button
+                type="button"
+                disabled={!form.url || fetching}
+                onClick={() => void prefillFromApi()}
+                className="mt-1 shrink-0 rounded-xl border border-gold-500/50 px-4 text-sm text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950 disabled:cursor-not-allowed disabled:border-ink-700 disabled:text-bone-300/50"
+              >
+                {fetching ? "Récupération…" : "Pré-remplir via l'API"}
+              </button>
+            </div>
             {sourceType && (
               <span className="mt-1 inline-block rounded-full bg-gold-500/15 px-2.5 py-0.5 text-xs text-gold-400">
                 Source détectée : {sourceType}
               </span>
+            )}
+            {fetchStatus && (
+              <p
+                className={`mt-2 rounded-xl border px-3 py-2 text-xs ${
+                  fetchStatus.ok
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                    : "border-gold-500/40 bg-gold-500/10 text-gold-400"
+                }`}
+              >
+                {fetchStatus.text}
+              </p>
+            )}
+            {images.length > 0 && (
+              <p className="mt-1 text-xs text-bone-300">
+                {images.length} image(s) fournisseur seront attachées au produit.
+              </p>
             )}
           </label>
 

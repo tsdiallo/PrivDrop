@@ -76,9 +76,15 @@ export const settingGroups: SettingGroup[] = [
       "Import produits, synchronisation stocks/prix et transmission automatique des commandes aux fournisseurs.",
     settings: [
       {
+        key: "CJ_EMAIL",
+        label: "CJdropshipping — E-mail du compte",
+        help: "L'e-mail de connexion CJ, exigé avec l'API key pour obtenir le jeton",
+        isPublic: true,
+      },
+      {
         key: "CJ_API_KEY",
         label: "CJdropshipping — API key",
-        help: "cjdropshipping.com → My CJ → Authorization → API",
+        help: "cjdropshipping.com → My CJ → Authorization → API. Active le pré-remplissage de l'import.",
       },
       {
         key: "ALIEXPRESS_APP_KEY",
