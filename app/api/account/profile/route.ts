@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser,
   hashPassword,
-  toPublicUser,
-  updateUser,
+  updateProfile,
   verifyPassword,
 } from "@/lib/users-server";
 
@@ -40,9 +39,9 @@ export async function PATCH(request: NextRequest) {
     newHash = hashPassword(payload.newPassword);
   }
 
-  const updated = await updateUser(user.id, (u) => {
-    if (name) u.name = name;
-    if (newHash) u.passwordHash = newHash;
+  const updated = await updateProfile(user.id, {
+    ...(name ? { name } : {}),
+    ...(newHash ? { passwordHash: newHash } : {}),
   });
-  return NextResponse.json({ user: toPublicUser(updated!) });
+  return NextResponse.json({ user: updated });
 }

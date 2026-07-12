@@ -6,23 +6,20 @@ import ProductCard from "@/components/ProductCard";
 import ReviewsSection from "@/components/ReviewsSection";
 import Stars from "@/components/Stars";
 import WishlistButton from "@/components/WishlistButton";
-import { formatPrice, getProduct, getProductsByCategory, products } from "@/lib/products";
+import { getProduct, searchProducts } from "@/lib/catalog";
+import { formatPrice } from "@/lib/products";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const product = await getProduct(slug);
   if (!product) return {};
   return {
-    title: `${product.title} — PrivDrop`,
-    description: product.description,
+    title: `${product.seoTitle ?? product.title} — PrivDrop`,
+    description: product.seoDescription ?? product.description,
   };
 }
 
@@ -40,11 +37,11 @@ const reassurance = [
 
 export default async function ProduitPage({ params }: Props) {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const product = await getProduct(slug);
   if (!product) notFound();
 
   const badge = product.badge ? badgeStyles[product.badge] : null;
-  const related = getProductsByCategory(product.categorySlug)
+  const related = (await searchProducts({ cat: product.categorySlug }))
     .filter((p) => p.id !== product.id)
     .slice(0, 4);
 

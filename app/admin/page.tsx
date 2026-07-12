@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { products } from "@/lib/products";
 
 interface Group {
   id: string;
@@ -16,16 +15,23 @@ interface OrderSummary {
   totalEur: number;
 }
 
+interface ProductSummary {
+  status: string;
+  availability: string;
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
+  const [products, setProducts] = useState<ProductSummary[] | null>(null);
 
   useEffect(() => {
     (async () => {
-      const [settingsRes, ordersRes] = await Promise.all([
+      const [settingsRes, ordersRes, productsRes] = await Promise.all([
         fetch("/api/admin/settings"),
         fetch("/api/admin/orders"),
+        fetch("/api/admin/products"),
       ]);
       if (settingsRes.status === 401) {
         router.replace("/admin/login");
@@ -33,13 +39,16 @@ export default function AdminDashboard() {
       }
       setGroups(((await settingsRes.json()) as { groups: Group[] }).groups);
       setOrders(((await ordersRes.json()) as { orders: OrderSummary[] }).orders);
+      setProducts(((await productsRes.json()) as { products: ProductSummary[] }).products);
     })().catch(() => {
       setGroups([]);
       setOrders([]);
+      setProducts([]);
     });
   }, [router]);
 
-  const soldOut = products.filter((p) => p.badge === "soldout").length;
+  const published = products?.filter((p) => p.status === "published") ?? [];
+  const soldOut = published.filter((p) => p.availability === "soldout").length;
   const integrations = groups?.flatMap((g) => (g.id === "securite" ? [] : g.settings)) ?? [];
   const configured = integrations.filter((s) => s.source !== null).length;
   const cashed = orders?.filter((o) => o.status !== "pending" && o.status !== "cancelled") ?? [];
@@ -62,7 +71,11 @@ export default function AdminDashboard() {
         : "…",
       href: "/admin/commandes",
     },
-    { label: "Produits au catalogue", value: String(products.length), href: "/admin/produits" },
+    {
+      label: "Produits publiés",
+      value: products ? String(published.length) : "…",
+      href: "/admin/produits",
+    },
     { label: "En rupture", value: String(soldOut), href: "/admin/produits" },
     {
       label: "Intégrations configurées",

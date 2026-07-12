@@ -4,10 +4,23 @@ const reassurance = [
   { title: "Paiement sécurisé", detail: "CB, Apple Pay, PayPal & mobile money" },
 ];
 
-const links = {
-  Boutique: ["Figurines", "Vêtements", "Katanas", "Accessoires"],
-  Aide: ["FAQ", "Suivi de commande", "Contact", "Livraison & retours"],
-  Légal: ["CGV", "Mentions légales", "Confidentialité", "Cookies"],
+const links: Record<string, { label: string; href: string }[]> = {
+  Boutique: [
+    { label: "Figurines", href: "/produits?cat=figurines" },
+    { label: "Vêtements", href: "/produits?cat=vetements" },
+    { label: "Katanas", href: "/produits?cat=katanas" },
+    { label: "Accessoires", href: "/produits?cat=accessoires" },
+  ],
+  Aide: [
+    { label: "FAQ", href: "/infos/faq" },
+    { label: "Suivi de commande", href: "/compte/commandes" },
+    { label: "Livraison & retours", href: "/infos/livraison-retours" },
+  ],
+  Légal: [
+    { label: "CGV", href: "/infos/cgv" },
+    { label: "Mentions légales", href: "/infos/mentions-legales" },
+    { label: "Confidentialité", href: "/infos/confidentialite" },
+  ],
 };
 
 const payments = ["Visa", "Mastercard", "Apple Pay", "PayPal", "Orange Money", "MTN MoMo", "Wave"];
@@ -37,10 +50,13 @@ export default function Footer() {
                 {section}
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
-                {items.map((label) => (
-                  <li key={label}>
-                    <a href="#" className="text-bone-300 transition-colors hover:text-bone-100">
-                      {label}
+                {items.map((item) => (
+                  <li key={item.label}>
+                    <a
+                      href={item.href}
+                      className="text-bone-300 transition-colors hover:text-bone-100"
+                    >
+                      {item.label}
                     </a>
                   </li>
                 ))}

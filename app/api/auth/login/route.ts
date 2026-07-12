@@ -3,7 +3,7 @@ import {
   createSession,
   destroySession,
   findUserByEmail,
-  toPublicUser,
+  getPublicUser,
   USER_COOKIE,
   verifyPassword,
 } from "@/lib/users-server";
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   }
 
   const token = await createSession(user.id);
-  const response = NextResponse.json({ user: toPublicUser(user) });
+  const response = NextResponse.json({ user: await getPublicUser(user.id) });
   response.cookies.set(USER_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

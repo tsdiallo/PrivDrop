@@ -1,19 +1,21 @@
-// Registre des commandes côté serveur (data/orders.json, hors git).
+// Registre des commandes côté serveur (Prisma).
 //
 // Alimenté par /api/checkout à la création de session, puis mis à jour par
 // les webhooks de paiement (Stripe / CinetPay) et par le back office
-// (expédition, suivi). Même remarque que lib/settings.ts : en production
-// multi-instance ou serverless, remplacer le fichier par une base de données.
+// (expédition, suivi). Les lignes portent un snapshot du titre et du prix
+// à l'achat : les changements ultérieurs du catalogue ne les affectent pas.
 
-import { promises as fs } from "fs";
-import path from "path";
+import type { Order as OrderRow, OrderItem as OrderItemRow } from "@prisma/client";
+import { db } from "./db";
 import type { CheckoutCustomer, PaymentMethod } from "./payments";
 
 export type OrderStatus = "pending" | "paid" | "shipped" | "delivered" | "cancelled";
 
 export interface ServerOrderLine {
   productId: string;
+  variantId: string | null;
   title: string;
+  variantTitle: string | null;
   qty: number;
   priceEur: number;
 }
@@ -36,48 +38,105 @@ export interface ServerOrder {
   tracking: string | null;
 }
 
-const DATA_FILE = path.join(process.cwd(), "data", "orders.json");
-
-async function readAll(): Promise<ServerOrder[]> {
-  try {
-    const raw = await fs.readFile(DATA_FILE, "utf8");
-    return JSON.parse(raw) as ServerOrder[];
-  } catch {
-    return [];
-  }
-}
-
-async function writeAll(orders: ServerOrder[]): Promise<void> {
-  await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-  await fs.writeFile(DATA_FILE, JSON.stringify(orders, null, 2), "utf8");
+function mapOrder(row: OrderRow & { items: OrderItemRow[] }): ServerOrder {
+  return {
+    reference: row.reference,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    status: row.status as OrderStatus,
+    demo: row.demo,
+    userId: row.userId,
+    method: row.method as PaymentMethod,
+    customer: {
+      name: row.custName,
+      email: row.custEmail,
+      address: row.custAddress,
+      city: row.custCity,
+      country: row.custCountry,
+      phone: row.custPhone,
+    },
+    lines: row.items.map((i) => ({
+      productId: i.productId,
+      variantId: i.variantId,
+      title: i.title,
+      variantTitle: i.variantTitle,
+      qty: i.qty,
+      priceEur: i.priceEur,
+    })),
+    subtotalEur: row.subtotalEur,
+    shippingEur: row.shippingEur,
+    totalEur: row.totalEur,
+    tracking: row.tracking,
+  };
 }
 
 export async function listOrders(): Promise<ServerOrder[]> {
-  return readAll();
+  const rows = await db.order.findMany({
+    include: { items: true },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map(mapOrder);
 }
 
 export async function getOrderByReference(reference: string): Promise<ServerOrder | undefined> {
-  return (await readAll()).find((o) => o.reference === reference);
+  const row = await db.order.findUnique({ where: { reference }, include: { items: true } });
+  return row ? mapOrder(row) : undefined;
 }
 
-export async function createOrder(
-  order: Omit<ServerOrder, "createdAt" | "updatedAt" | "tracking">,
-): Promise<ServerOrder> {
-  const now = new Date().toISOString();
-  const full: ServerOrder = { ...order, createdAt: now, updatedAt: now, tracking: null };
-  const orders = await readAll();
-  await writeAll([full, ...orders.filter((o) => o.reference !== order.reference)]);
-  return full;
+export async function createOrder(input: {
+  reference: string;
+  status: OrderStatus;
+  demo: boolean;
+  userId: string | null;
+  method: PaymentMethod;
+  customer: CheckoutCustomer;
+  lines: Omit<ServerOrderLine, "variantId" | "variantTitle">[] | ServerOrderLine[];
+  subtotalEur: number;
+  shippingEur: number;
+  totalEur: number;
+}): Promise<ServerOrder> {
+  const row = await db.order.create({
+    data: {
+      reference: input.reference,
+      status: input.status,
+      demo: input.demo,
+      userId: input.userId,
+      method: input.method,
+      custName: input.customer.name,
+      custEmail: input.customer.email,
+      custAddress: input.customer.address,
+      custCity: input.customer.city,
+      custCountry: input.customer.country,
+      custPhone: input.customer.phone,
+      subtotalEur: input.subtotalEur,
+      shippingEur: input.shippingEur,
+      totalEur: input.totalEur,
+      items: {
+        create: input.lines.map((l) => ({
+          productId: l.productId,
+          variantId: "variantId" in l ? l.variantId : null,
+          title: l.title,
+          variantTitle: "variantTitle" in l ? l.variantTitle : null,
+          qty: l.qty,
+          priceEur: l.priceEur,
+        })),
+      },
+    },
+    include: { items: true },
+  });
+  return mapOrder(row);
 }
 
 export async function updateOrder(
   reference: string,
   patch: Partial<Pick<ServerOrder, "status" | "tracking">>,
 ): Promise<ServerOrder | undefined> {
-  const orders = await readAll();
-  const index = orders.findIndex((o) => o.reference === reference);
-  if (index === -1) return undefined;
-  orders[index] = { ...orders[index], ...patch, updatedAt: new Date().toISOString() };
-  await writeAll(orders);
-  return orders[index];
+  const existing = await db.order.findUnique({ where: { reference } });
+  if (!existing) return undefined;
+  const row = await db.order.update({
+    where: { reference },
+    data: patch,
+    include: { items: true },
+  });
+  return mapOrder(row);
 }

@@ -1,0 +1,179 @@
+// Schéma PrivDrop — Phase A (fondation données).
+// SQLite en développement ; passer à Postgres = changer provider + url.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// --- Catalogue ---
+
+model Category {
+  id       String    @id @default(cuid())
+  slug     String    @unique
+  title    String
+  tagline  String    @default("")
+  artFrom  String
+  artTo    String
+  artGlyph String
+  position Int       @default(0)
+  products Product[]
+}
+
+model Product {
+  id               String           @id @default(cuid())
+  slug             String           @unique
+  title            String
+  status           String           @default("published") // draft | published | archived
+  categoryId       String
+  category         Category         @relation(fields: [categoryId], references: [id])
+  priceEur         Float
+  compareAtEur     Float?
+  availability     String           @default("in_stock") // in_stock | low | soldout
+  isNew            Boolean          @default(false)
+  shortDescription String           @default("")
+  description      String
+  seoTitle         String?
+  seoDescription   String?
+  artFrom          String
+  artTo            String
+  artGlyph         String
+  ratingAvg        Float            @default(0)
+  ratingCount      Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  variants         ProductVariant[]
+  images           ProductImage[]
+  reviews          Review[]
+  wishlistedBy     WishlistItem[]
+}
+
+model ProductVariant {
+  id           String  @id @default(cuid())
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title        String // ex. « M », « 24 cm », « Rouge / L »
+  sku          String?
+  priceEur     Float? // null = prix du produit
+  availability String  @default("in_stock")
+  position     Int     @default(0)
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String  @default("")
+  position  Int     @default(0)
+}
+
+// --- Clients ---
+
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime       @default(now())
+  addresses    Address[]
+  sessions     Session[]
+  wishlist     WishlistItem[]
+  reviews      Review[]
+  orders       Order[]
+}
+
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  name      String
+  address   String
+  city      String
+  country   String
+  phone     String
+  isDefault Boolean @default(false)
+}
+
+model Session {
+  token     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model WishlistItem {
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  addedAt   DateTime @default(now())
+
+  @@id([userId, productId])
+}
+
+// --- Commandes ---
+
+model Order {
+  id          String      @id @default(cuid())
+  reference   String      @unique
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  status      String      @default("pending") // pending | paid | shipped | delivered | cancelled
+  demo        Boolean     @default(false)
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id])
+  method      String // card | momo | paypal
+  custName    String
+  custEmail   String
+  custAddress String
+  custCity    String
+  custCountry String
+  custPhone   String
+  subtotalEur Float
+  shippingEur Float
+  totalEur    Float
+  tracking    String?
+  items       OrderItem[]
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String
+  variantId    String?
+  title        String // snapshot à l'achat
+  variantTitle String?
+  qty          Int
+  priceEur     Float // snapshot à l'achat
+}
+
+// --- Avis ---
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userName  String
+  stars     Int
+  text      String
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([productId, userId])
+}
+
+// --- Réglages (clés API des intégrations, etc.) ---
+
+model Setting {
+  key   String @id
+  value String
+}

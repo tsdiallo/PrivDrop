@@ -9,7 +9,14 @@ export interface CustomerOrder {
   demo: boolean;
   method: "card" | "momo" | "paypal";
   customer: { name: string; email: string; address: string; city: string; country: string };
-  lines: { productId: string; title: string; qty: number; priceEur: number }[];
+  lines: {
+    productId: string;
+    variantId: string | null;
+    title: string;
+    variantTitle: string | null;
+    qty: number;
+    priceEur: number;
+  }[];
   subtotalEur: number;
   shippingEur: number;
   totalEur: number;

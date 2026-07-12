@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { categories, type SortKey } from "@/lib/products";
+import type { Category, SortKey } from "@/lib/products";
 
 const sortOptions: { value: SortKey; label: string }[] = [
   { value: "pertinence", label: "Pertinence" },
@@ -26,11 +26,13 @@ export default function CatalogFilters({
   cat,
   tri,
   count,
+  categories,
 }: {
   q?: string;
   cat?: string;
   tri: SortKey;
   count: number;
+  categories: Category[];
 }) {
   const router = useRouter();
 

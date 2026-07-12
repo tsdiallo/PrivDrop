@@ -10,7 +10,7 @@ import {
   type CustomerOrder,
 } from "@/components/account/order-meta";
 import { useCart } from "@/lib/cart";
-import { formatPrice, products } from "@/lib/products";
+import { formatPrice, type Product } from "@/lib/products";
 
 // Détail d'une commande : timeline d'avancement, suivi colis, adresse de
 // livraison et rachat en un clic.
@@ -35,6 +35,7 @@ export default function DetailCommandePage() {
   const router = useRouter();
   const { setQty, open } = useCart();
   const [order, setOrder] = useState<CustomerOrder | null | undefined>(undefined);
+  const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     fetch("/api/account/orders")
@@ -44,7 +45,15 @@ export default function DetailCommandePage() {
           return;
         }
         const { orders } = (await res.json()) as { orders: CustomerOrder[] };
-        setOrder(orders.find((o) => o.reference === ref) ?? null);
+        const found = orders.find((o) => o.reference === ref) ?? null;
+        setOrder(found);
+        if (found) {
+          const ids = [...new Set(found.lines.map((l) => l.productId))].join(",");
+          const pres = await fetch(`/api/products?ids=${ids}`);
+          if (pres.ok) {
+            setProducts(((await pres.json()) as { products: Product[] }).products);
+          }
+        }
       })
       .catch(() => setOrder(null));
   }, [ref]);
@@ -70,10 +79,14 @@ export default function DetailCommandePage() {
     let added = 0;
     for (const line of order!.lines) {
       const product = products.find((p) => p.id === line.productId);
-      if (product && product.badge !== "soldout") {
-        setQty(product.id, line.qty);
-        added += 1;
-      }
+      if (!product || product.badge === "soldout") continue;
+      const variantId =
+        line.variantId && product.variants.some((v) => v.id === line.variantId)
+          ? line.variantId
+          : null;
+      if (product.variants.length > 0 && !variantId) continue;
+      setQty(product.id, variantId, line.qty);
+      added += 1;
     }
     if (added > 0) open();
     else router.push("/produits");
@@ -145,7 +158,10 @@ export default function DetailCommandePage() {
           {order.lines.map((line) => {
             const product = products.find((p) => p.id === line.productId);
             return (
-              <li key={line.productId} className="flex items-center gap-4 p-4">
+              <li
+                key={`${line.productId}:${line.variantId ?? ""}`}
+                className="flex items-center gap-4 p-4"
+              >
                 {product && (
                   <div
                     className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-ink-700/60"
@@ -169,7 +185,9 @@ export default function DetailCommandePage() {
                   ) : (
                     <span className="font-medium">{line.title}</span>
                   )}
-                  <p className="text-sm text-bone-300">Quantité : {line.qty}</p>
+                  <p className="text-sm text-bone-300">
+                    {line.variantTitle && <>{line.variantTitle} · </>}Quantité : {line.qty}
+                  </p>
                   {product && (order.status === "paid" || order.status === "shipped" || order.status === "delivered") && (
                     <Link
                       href={`/produits/${product.slug}#avis`}

@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getProductsByIds } from "@/lib/catalog";
 import { createOrder } from "@/lib/orders-server";
 import { getSessionUser } from "@/lib/users-server";
 import { createCheckoutSession, type CheckoutCustomer, type PaymentMethod } from "@/lib/payments";
-import { products } from "@/lib/products";
+import { effectivePrice } from "@/lib/products";
 import { shippingFor } from "@/lib/shipping";
 
 // Création d'une session de paiement. Les prix sont TOUJOURS relus côté
 // serveur depuis le catalogue — le client n'envoie que des identifiants
-// produit et des quantités.
+// produit/variante et des quantités.
 
 interface Payload {
-  lines: { productId: string; qty: number }[];
+  lines: { productId: string; variantId?: string | null; qty: number }[];
   method: PaymentMethod;
   customer: CheckoutCustomer;
 }
 
 const METHODS: PaymentMethod[] = ["card", "momo", "paypal"];
-const productsById = new Map(products.map((p) => [p.id, p]));
 
 export async function POST(request: NextRequest) {
   let payload: Payload;
@@ -43,25 +43,52 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Coordonnées de livraison incomplètes" }, { status: 400 });
   }
 
+  const products = await getProductsByIds(payload.lines.map((l) => l.productId));
+  const byId = new Map(products.map((p) => [p.id, p]));
+
   const lines = [];
   for (const l of payload.lines) {
-    const product = productsById.get(l.productId);
+    const product = byId.get(l.productId);
     const qty = Number.isInteger(l.qty) ? l.qty : 0;
     if (!product || qty < 1 || qty > 99) {
       return NextResponse.json({ error: `Ligne invalide : ${l.productId}` }, { status: 400 });
     }
-    if (product.badge === "soldout") {
+    const variantId = l.variantId ?? null;
+    const variant = variantId ? product.variants.find((v) => v.id === variantId) : undefined;
+    if (variantId && !variant) {
+      return NextResponse.json({ error: `Variante invalide : ${variantId}` }, { status: 400 });
+    }
+    if (product.variants.length > 0 && !variant) {
+      return NextResponse.json(
+        { error: `Choisis une option pour : ${product.title}` },
+        { status: 400 },
+      );
+    }
+    const availability = variant?.availability ?? product.availability;
+    if (availability === "soldout") {
       return NextResponse.json({ error: `Produit épuisé : ${product.title}` }, { status: 409 });
     }
-    lines.push({ product, qty });
+    lines.push({
+      productId: product.id,
+      variantId,
+      title: product.title,
+      variantTitle: variant?.title ?? null,
+      qty,
+      priceEur: effectivePrice(product, variantId),
+      product,
+    });
   }
 
-  const subtotalEur = lines.reduce((sum, l) => sum + l.qty * l.product.priceEur, 0);
+  const subtotalEur = lines.reduce((sum, l) => sum + l.qty * l.priceEur, 0);
   const shippingEur = shippingFor(subtotalEur);
 
   try {
     const session = await createCheckoutSession({
-      lines,
+      lines: lines.map((l) => ({
+        title: l.variantTitle ? `${l.title} — ${l.variantTitle}` : l.title,
+        qty: l.qty,
+        unitPriceEur: l.priceEur,
+      })),
       totalEur: subtotalEur + shippingEur,
       method: payload.method,
       customer,
@@ -81,10 +108,12 @@ export async function POST(request: NextRequest) {
       method: payload.method,
       customer,
       lines: lines.map((l) => ({
-        productId: l.product.id,
-        title: l.product.title,
+        productId: l.productId,
+        variantId: l.variantId,
+        title: l.title,
+        variantTitle: l.variantTitle,
         qty: l.qty,
-        priceEur: l.product.priceEur,
+        priceEur: l.priceEur,
       })),
       subtotalEur,
       shippingEur,

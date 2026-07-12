@@ -1,7 +1,7 @@
-import { getCategories } from "@/lib/products";
+import { getCategories } from "@/lib/catalog";
 
-export default function CategoryTiles() {
-  const categories = getCategories();
+export default async function CategoryTiles() {
+  const categories = await getCategories();
   return (
     <section id="categories" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
       <h2 className="font-display text-4xl tracking-wide sm:text-5xl">Collections</h2>

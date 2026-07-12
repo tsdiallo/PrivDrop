@@ -56,14 +56,23 @@ export default function ProductCard({ product }: { product: Product }) {
         </div>
       </Link>
       <div className="p-4 pt-0">
-        <button
-          type="button"
-          disabled={soldOut}
-          onClick={() => add(product.id)}
-          className="mt-4 w-full rounded-full bg-blood-600 py-2 text-sm font-medium opacity-0 transition-all duration-300 group-hover:opacity-100 hover:bg-blood-500 disabled:cursor-not-allowed disabled:bg-ink-700 disabled:text-bone-300 max-sm:opacity-100"
-        >
-          {soldOut ? "Victime de son succès" : "Ajouter au panier"}
-        </button>
+        {product.variants.length > 0 ? (
+          <Link
+            href={`/produits/${product.slug}`}
+            className="mt-4 block w-full rounded-full bg-blood-600 py-2 text-center text-sm font-medium opacity-0 transition-all duration-300 group-hover:opacity-100 hover:bg-blood-500 max-sm:opacity-100"
+          >
+            Choisir une option
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={soldOut}
+            onClick={() => add(product.id)}
+            className="mt-4 w-full rounded-full bg-blood-600 py-2 text-sm font-medium opacity-0 transition-all duration-300 group-hover:opacity-100 hover:bg-blood-500 disabled:cursor-not-allowed disabled:bg-ink-700 disabled:text-bone-300 max-sm:opacity-100"
+          >
+            {soldOut ? "Victime de son succès" : "Ajouter au panier"}
+          </button>
+        )}
       </div>
     </article>
   );

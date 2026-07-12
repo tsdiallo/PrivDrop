@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import CatalogFilters from "@/components/CatalogFilters";
 import ProductCard from "@/components/ProductCard";
-import { searchProducts, type SortKey } from "@/lib/products";
+import { getCategories, searchProducts } from "@/lib/catalog";
+import type { SortKey } from "@/lib/products";
 
 export const metadata: Metadata = {
   title: "Boutique — PrivDrop",
@@ -20,7 +21,10 @@ export default async function ProduitsPage({ searchParams }: Props) {
   const tri: SortKey = sortKeys.includes(params.tri as SortKey)
     ? (params.tri as SortKey)
     : "pertinence";
-  const results = searchProducts({ q: params.q, cat: params.cat, tri });
+  const [results, categories] = await Promise.all([
+    searchProducts({ q: params.q, cat: params.cat, tri }),
+    getCategories(),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
@@ -33,7 +37,13 @@ export default async function ProduitsPage({ searchParams }: Props) {
         filtre, choisis ton camp.
       </p>
 
-      <CatalogFilters q={params.q} cat={params.cat} tri={tri} count={results.length} />
+      <CatalogFilters
+        q={params.q}
+        cat={params.cat}
+        tri={tri}
+        count={results.length}
+        categories={categories}
+      />
 
       {results.length === 0 ? (
         <div className="mt-12 rounded-2xl border border-dashed border-ink-700 p-12 text-center">

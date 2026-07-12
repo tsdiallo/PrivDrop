@@ -1,13 +1,30 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import ProductCard from "@/components/ProductCard";
-import { products } from "@/lib/products";
+import type { Product } from "@/lib/products";
 import { useAccount } from "@/lib/use-account";
 import type { PublicUser } from "@/lib/users-server";
 
 export default function FavorisPage() {
   const { user, loading, setUser } = useAccount();
+  const [products, setProducts] = useState<Product[]>([]);
+
+  const wishlistKey = (user?.wishlist ?? []).join(",");
+  useEffect(() => {
+    if (!wishlistKey) {
+      // Vider la grille quand la liste devient vide (retrait du dernier favori).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setProducts([]);
+      return;
+    }
+    fetch(`/api/products?ids=${wishlistKey}`)
+      .then(async (res) => {
+        if (res.ok) setProducts(((await res.json()) as { products: Product[] }).products);
+      })
+      .catch(() => undefined);
+  }, [wishlistKey]);
 
   async function remove(productId: string) {
     const res = await fetch("/api/account/wishlist", {
@@ -20,9 +37,10 @@ export default function FavorisPage() {
 
   if (loading) return <p className="text-bone-300">Chargement…</p>;
 
-  const favoris = (user?.wishlist ?? [])
-    .map((id) => products.find((p) => p.id === id))
-    .filter((p) => p !== undefined);
+  const order = new Map((user?.wishlist ?? []).map((id, i) => [id, i]));
+  const favoris = [...products].sort(
+    (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+  );
 
   return (
     <div>

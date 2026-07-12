@@ -60,8 +60,8 @@ export default function CartDrawer() {
             </p>
           ) : (
             <ul className="space-y-4">
-              {lines.map(({ product, qty }) => (
-                <li key={product.id} className="flex gap-4">
+              {lines.map(({ product, variant, variantId, qty, unitPriceEur }) => (
+                <li key={`${product.id}:${variantId ?? ""}`} className="flex gap-4">
                   <div
                     className="flex size-20 shrink-0 items-center justify-center rounded-xl border border-ink-700/60"
                     style={{
@@ -74,13 +74,14 @@ export default function CartDrawer() {
                   </div>
                   <div className="flex flex-1 flex-col">
                     <p className="text-sm font-medium">{product.title}</p>
-                    <p className="mt-0.5 text-sm text-gold-400">{formatPrice(product.priceEur)}</p>
+                    {variant && <p className="text-xs text-bone-300">{variant.title}</p>}
+                    <p className="mt-0.5 text-sm text-gold-400">{formatPrice(unitPriceEur)}</p>
                     <div className="mt-auto flex items-center gap-3 text-sm">
                       <div className="flex items-center rounded-full border border-ink-700">
                         <button
                           type="button"
                           aria-label="Retirer un exemplaire"
-                          onClick={() => setQty(product.id, qty - 1)}
+                          onClick={() => setQty(product.id, variantId, qty - 1)}
                           className="px-3 py-1 text-bone-300 hover:text-bone-100"
                         >
                           −
@@ -89,7 +90,7 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           aria-label="Ajouter un exemplaire"
-                          onClick={() => setQty(product.id, qty + 1)}
+                          onClick={() => setQty(product.id, variantId, qty + 1)}
                           className="px-3 py-1 text-bone-300 hover:text-bone-100"
                         >
                           +
@@ -97,7 +98,7 @@ export default function CartDrawer() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => remove(product.id)}
+                        onClick={() => remove(product.id, variantId)}
                         className="text-xs text-bone-300 underline-offset-2 hover:text-blood-400 hover:underline"
                       >
                         Retirer

@@ -1,8 +1,8 @@
-import { getBestSellers } from "@/lib/products";
+import { getBestSellers } from "@/lib/catalog";
 import ProductCard from "./ProductCard";
 
-export default function BestSellers() {
-  const products = getBestSellers();
+export default async function BestSellers() {
+  const products = await getBestSellers();
   return (
     <section id="best-sellers" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
       <div className="flex items-end justify-between">

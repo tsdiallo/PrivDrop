@@ -80,7 +80,11 @@ export default function CommandePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
+          lines: lines.map((l) => ({
+            productId: l.productId,
+            variantId: l.variantId,
+            qty: l.qty,
+          })),
           method,
           customer,
         }),
@@ -103,9 +107,9 @@ export default function CommandePage() {
         reference: data.reference,
         createdAt: new Date().toISOString(),
         lines: lines.map((l) => ({
-          title: l.product.title,
+          title: l.variant ? `${l.product.title} — ${l.variant.title}` : l.product.title,
           qty: l.qty,
-          priceEur: l.product.priceEur,
+          priceEur: l.unitPriceEur,
           glyph: l.product.art.glyph,
           artFrom: l.product.art.from,
           artTo: l.product.art.to,
@@ -164,8 +168,8 @@ export default function CommandePage() {
             Récapitulatif
           </h2>
           <ul className="mt-4 divide-y divide-ink-700/60 rounded-2xl border border-ink-700/60 bg-ink-900">
-            {lines.map(({ product, qty }) => (
-              <li key={product.id} className="flex items-center gap-4 p-4">
+            {lines.map(({ product, variant, variantId, qty, unitPriceEur }) => (
+              <li key={`${product.id}:${variantId ?? ""}`} className="flex items-center gap-4 p-4">
                 <div
                   className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-ink-700/60"
                   style={{
@@ -178,10 +182,11 @@ export default function CommandePage() {
                 </div>
                 <div className="flex-1">
                   <p className="font-medium">{product.title}</p>
+                  {variant && <p className="text-xs text-bone-300">{variant.title}</p>}
                   <p className="text-sm text-bone-300">Quantité : {qty}</p>
                 </div>
                 <span className="font-semibold text-gold-400">
-                  {formatPrice(product.priceEur * qty)}
+                  {formatPrice(unitPriceEur * qty)}
                 </span>
               </li>
             ))}

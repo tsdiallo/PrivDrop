@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { products } from "@/lib/products";
+import { getProductsByIds } from "@/lib/catalog";
 import { hasVerifiedPurchase, listReviews, upsertReview } from "@/lib/reviews-server";
 import { getSessionUser } from "@/lib/users-server";
 
 // GET  /api/reviews?productId=… : avis publics d'un produit.
 // POST /api/reviews : dépose (ou remplace) l'avis du client connecté.
 
+async function productExists(productId: string): Promise<boolean> {
+  return (await getProductsByIds([productId])).length > 0;
+}
+
 export async function GET(request: NextRequest) {
   const productId = request.nextUrl.searchParams.get("productId") ?? "";
-  if (!products.some((p) => p.id === productId)) {
+  if (!(await productExists(productId))) {
     return NextResponse.json({ error: "Produit inconnu" }, { status: 400 });
   }
   const user = await getSessionUser(request);
@@ -36,7 +40,7 @@ export async function POST(request: NextRequest) {
   const stars = Number(payload.stars);
   const text = payload.text?.trim() ?? "";
 
-  if (!products.some((p) => p.id === productId)) {
+  if (!(await productExists(productId))) {
     return NextResponse.json({ error: "Produit inconnu" }, { status: 400 });
   }
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) {

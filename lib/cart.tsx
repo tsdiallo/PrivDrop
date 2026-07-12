@@ -8,21 +8,24 @@ import {
   useMemo,
   useState,
 } from "react";
-import { products, type Product } from "./products";
+import { effectivePrice, type Product, type ProductVariantData } from "./products";
 
-// Panier côté client, persisté en localStorage.
-// À l'intégration paiement, le checkout lira ces lignes pour créer la
-// session Stripe / CinetPay côté serveur.
+// Panier côté client, persisté en localStorage (ids + quantités seulement).
+// Les données produit sont rechargées depuis /api/products : un produit
+// dépublié ou un prix modifié dans l'admin est reflété immédiatement.
 
 export { FREE_SHIPPING_THRESHOLD_EUR, SHIPPING_EUR } from "./shipping";
 
 interface StoredLine {
   productId: string;
+  variantId: string | null;
   qty: number;
 }
 
 export interface CartLine extends StoredLine {
   product: Product;
+  variant: ProductVariantData | null;
+  unitPriceEur: number;
 }
 
 interface CartContextValue {
@@ -32,17 +35,22 @@ interface CartContextValue {
   isOpen: boolean;
   open: () => void;
   close: () => void;
-  add: (productId: string) => void;
-  setQty: (productId: string, qty: number) => void;
-  remove: (productId: string) => void;
+  add: (productId: string, variantId?: string | null) => void;
+  setQty: (productId: string, variantId: string | null, qty: number) => void;
+  remove: (productId: string, variantId: string | null) => void;
   clear: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
-const STORAGE_KEY = "privdrop-cart";
+const STORAGE_KEY = "privdrop-cart-v2";
+
+function sameLine(a: StoredLine, productId: string, variantId: string | null) {
+  return a.productId === productId && a.variantId === variantId;
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [stored, setStored] = useState<StoredLine[]>([]);
+  const [productMap, setProductMap] = useState<Record<string, Product>>({});
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -65,27 +73,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [stored]);
 
-  const add = useCallback((productId: string) => {
+  // Recharge les données produit manquantes pour les lignes stockées.
+  useEffect(() => {
+    const missing = [...new Set(stored.map((l) => l.productId))].filter(
+      (id) => !productMap[id],
+    );
+    if (missing.length === 0) return;
+    fetch(`/api/products?ids=${missing.join(",")}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { products } = (await res.json()) as { products: Product[] };
+        setProductMap((prev) => ({
+          ...prev,
+          ...Object.fromEntries(products.map((p) => [p.id, p])),
+        }));
+      })
+      .catch(() => undefined);
+  }, [stored, productMap]);
+
+  const add = useCallback((productId: string, variantId: string | null = null) => {
     setStored((prev) => {
-      const line = prev.find((l) => l.productId === productId);
+      const line = prev.find((l) => sameLine(l, productId, variantId));
       return line
-        ? prev.map((l) => (l.productId === productId ? { ...l, qty: l.qty + 1 } : l))
-        : [...prev, { productId, qty: 1 }];
+        ? prev.map((l) => (sameLine(l, productId, variantId) ? { ...l, qty: l.qty + 1 } : l))
+        : [...prev, { productId, variantId, qty: 1 }];
     });
     setIsOpen(true);
   }, []);
 
-  const setQty = useCallback((productId: string, qty: number) => {
+  const setQty = useCallback((productId: string, variantId: string | null, qty: number) => {
     setStored((prev) => {
-      if (qty <= 0) return prev.filter((l) => l.productId !== productId);
-      return prev.some((l) => l.productId === productId)
-        ? prev.map((l) => (l.productId === productId ? { ...l, qty } : l))
-        : [...prev, { productId, qty }];
+      if (qty <= 0) return prev.filter((l) => !sameLine(l, productId, variantId));
+      return prev.some((l) => sameLine(l, productId, variantId))
+        ? prev.map((l) => (sameLine(l, productId, variantId) ? { ...l, qty } : l))
+        : [...prev, { productId, variantId, qty }];
     });
   }, []);
 
   const remove = useCallback(
-    (productId: string) => setQty(productId, 0),
+    (productId: string, variantId: string | null) => setQty(productId, variantId, 0),
     [setQty],
   );
   const clear = useCallback(() => setStored([]), []);
@@ -94,13 +120,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<CartContextValue>(() => {
     const lines = stored.flatMap((l) => {
-      const product = products.find((p) => p.id === l.productId);
-      return product ? [{ ...l, product }] : [];
+      const product = productMap[l.productId];
+      if (!product) return [];
+      const variant = l.variantId
+        ? (product.variants.find((v) => v.id === l.variantId) ?? null)
+        : null;
+      if (l.variantId && !variant) return [];
+      return [{ ...l, product, variant, unitPriceEur: effectivePrice(product, l.variantId) }];
     });
     return {
       lines,
       count: lines.reduce((n, l) => n + l.qty, 0),
-      subtotalEur: lines.reduce((sum, l) => sum + l.qty * l.product.priceEur, 0),
+      subtotalEur: lines.reduce((sum, l) => sum + l.qty * l.unitPriceEur, 0),
       isOpen,
       open,
       close,
@@ -109,7 +140,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       remove,
       clear,
     };
-  }, [stored, isOpen, open, close, add, setQty, remove, clear]);
+  }, [stored, productMap, isOpen, open, close, add, setQty, remove, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

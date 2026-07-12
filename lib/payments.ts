@@ -10,14 +10,15 @@
 // du fournisseur (checkout.session.completed chez Stripe, notify_url chez
 // CinetPay), pas du retour navigateur.
 
-import type { Product } from "./products";
 import { getSecret } from "./settings";
 
 export type PaymentMethod = "card" | "momo" | "paypal";
 
 export interface CheckoutLine {
-  product: Product;
+  /** Libellé affiché chez le prestataire (titre + variante). */
+  title: string;
   qty: number;
+  unitPriceEur: number;
 }
 
 export interface CheckoutCustomer {
@@ -90,11 +91,11 @@ async function stripeSession(
     success_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}`,
     cancel_url: `${input.origin}/commande`,
   });
-  input.lines.forEach(({ product, qty }, i) => {
+  input.lines.forEach(({ title, qty, unitPriceEur }, i) => {
     params.set(`line_items[${i}][quantity]`, String(qty));
     params.set(`line_items[${i}][price_data][currency]`, "eur");
-    params.set(`line_items[${i}][price_data][unit_amount]`, String(Math.round(product.priceEur * 100)));
-    params.set(`line_items[${i}][price_data][product_data][name]`, product.title);
+    params.set(`line_items[${i}][price_data][unit_amount]`, String(Math.round(unitPriceEur * 100)));
+    params.set(`line_items[${i}][price_data][product_data][name]`, title);
   });
 
   const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {

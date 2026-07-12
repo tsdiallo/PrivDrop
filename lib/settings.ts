@@ -1,13 +1,8 @@
-// Réglages de la plateforme (clés API des intégrations), stockés côté
-// serveur dans data/settings.json — hors git (voir .gitignore).
-//
-// Priorité de lecture : valeur saisie dans le back office > variable
-// d'environnement. En production multi-instance ou serverless, remplacer ce
-// fichier par une base de données ou un gestionnaire de secrets : le disque
-// local n'y est ni partagé ni persistant.
+// Réglages de la plateforme (clés API des intégrations), stockés en base
+// (table Setting). Priorité de lecture : valeur saisie dans le back office
+// > variable d'environnement.
 
-import { promises as fs } from "fs";
-import path from "path";
+import { db } from "./db";
 
 export interface SettingDef {
   key: string;
@@ -163,26 +158,10 @@ export const settingGroups: SettingGroup[] = [
 
 export const allSettingDefs: SettingDef[] = settingGroups.flatMap((g) => g.settings);
 
-const DATA_FILE = path.join(process.cwd(), "data", "settings.json");
-
-async function readStore(): Promise<Record<string, string>> {
-  try {
-    const raw = await fs.readFile(DATA_FILE, "utf8");
-    return JSON.parse(raw) as Record<string, string>;
-  } catch {
-    return {};
-  }
-}
-
-async function writeStore(store: Record<string, string>): Promise<void> {
-  await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-  await fs.writeFile(DATA_FILE, JSON.stringify(store, null, 2), "utf8");
-}
-
 /** Valeur d'un réglage : back office d'abord, variable d'environnement sinon. */
 export async function getSecret(key: string): Promise<string | undefined> {
-  const store = await readStore();
-  return store[key] || process.env[key] || undefined;
+  const row = await db.setting.findUnique({ where: { key } });
+  return row?.value || process.env[key] || undefined;
 }
 
 export type SettingSource = "store" | "env" | null;
@@ -203,13 +182,14 @@ function mask(value: string, isPublic: boolean | undefined): string {
 export async function getSettingStatuses(): Promise<
   { id: string; title: string; description: string; settings: SettingStatus[] }[]
 > {
-  const store = await readStore();
+  const rows = await db.setting.findMany();
+  const store = new Map(rows.map((r) => [r.key, r.value]));
   return settingGroups.map((group) => ({
     id: group.id,
     title: group.title,
     description: group.description,
     settings: group.settings.map((def) => {
-      const fromStore = store[def.key];
+      const fromStore = store.get(def.key);
       const fromEnv = process.env[def.key];
       const value = fromStore || fromEnv;
       return {
@@ -224,12 +204,17 @@ export async function getSettingStatuses(): Promise<
 /** Enregistre les valeurs saisies ; une chaîne vide supprime la clé. */
 export async function saveSettings(values: Record<string, string>): Promise<void> {
   const known = new Set(allSettingDefs.map((d) => d.key));
-  const store = await readStore();
   for (const [key, value] of Object.entries(values)) {
     if (!known.has(key) || typeof value !== "string") continue;
     const trimmed = value.trim();
-    if (trimmed) store[key] = trimmed;
-    else delete store[key];
+    if (trimmed) {
+      await db.setting.upsert({
+        where: { key },
+        update: { value: trimmed },
+        create: { key, value: trimmed },
+      });
+    } else {
+      await db.setting.deleteMany({ where: { key } });
+    }
   }
-  await writeStore(store);
 }

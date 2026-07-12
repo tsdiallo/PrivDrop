@@ -1,3 +1,7 @@
+// Home régénérée toutes les 60 s : les changements de catalogue faits dans
+// l'admin apparaissent sans redéploiement.
+export const revalidate = 60;
+
 import Hero from "@/components/Hero";
 import Marquee from "@/components/Marquee";
 import BestSellers from "@/components/BestSellers";
