@@ -452,6 +452,178 @@ export default function AdminImportPage() {
           {error && <p className="text-sm text-blood-400">{error}</p>}
         </form>
       )}
+
+      {suppliers.length > 0 && (
+        <AutoImportSection
+          suppliers={suppliers}
+          categories={categories}
+          defaultSupplierId={form.supplierId}
+          defaultCategorySlug={form.categorySlug}
+        />
+      )}
     </div>
+  );
+}
+
+// --- Import automatique en lot -------------------------------------------
+
+interface AutoResult {
+  url: string;
+  ok: boolean;
+  detail: string;
+  productId?: string;
+}
+
+function AutoImportSection({
+  suppliers,
+  categories,
+  defaultSupplierId,
+  defaultCategorySlug,
+}: {
+  suppliers: Supplier[];
+  categories: Category[];
+  defaultSupplierId: string;
+  defaultCategorySlug: string;
+}) {
+  const [urls, setUrls] = useState("");
+  const [supplierId, setSupplierId] = useState(defaultSupplierId);
+  const [categorySlug, setCategorySlug] = useState(defaultCategorySlug);
+  const [publish, setPublish] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<AutoResult[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResults(null);
+    try {
+      const res = await fetch("/api/admin/import/auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          urls: urls
+            .split("\n")
+            .map((u) => u.trim())
+            .filter(Boolean),
+          supplierId,
+          categorySlug,
+          publish,
+        }),
+      });
+      const data = (await res.json()) as { error?: string; results?: AutoResult[] };
+      if (!res.ok || !data.results) {
+        setError(data.error ?? "Import automatique impossible");
+        return;
+      }
+      setResults(data.results);
+    } catch {
+      setError("Connexion impossible, réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-12 rounded-2xl border border-gold-500/30 bg-ink-900 p-5">
+      <h2 className="font-display text-2xl tracking-wide">Import automatique (lot)</h2>
+      <p className="mt-1 text-sm text-bone-300">
+        Une URL CJdropshipping par ligne (20 max) : chaque produit est créé tout seul —
+        titre, coût, images et variantes récupérés via l&apos;API, prix de vente = coût ×
+        markup. En brouillon par défaut pour relecture avant publication.
+      </p>
+      <form onSubmit={run} className="mt-4 space-y-3">
+        <textarea
+          required
+          rows={4}
+          value={urls}
+          onChange={(e) => setUrls(e.target.value)}
+          placeholder={"https://cjdropshipping.com/product/…-p-111.html\nhttps://cjdropshipping.com/product/…-p-222.html"}
+          className={`${inputCls} mt-0 font-mono text-xs`}
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block text-sm">
+            <span className="text-bone-300">Fournisseur</span>
+            <select
+              required
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">— Choisir —</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
+            <span className="text-bone-300">Catégorie</span>
+            <select
+              required
+              value={categorySlug}
+              onChange={(e) => setCategorySlug(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">— Choisir —</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 pb-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={publish}
+              onChange={(e) => setPublish(e.target.checked)}
+              className="accent-[#c8102e]"
+            />
+            Publier directement
+          </label>
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded-full bg-blood-600 px-6 py-2.5 text-sm font-medium transition-colors hover:bg-blood-500 disabled:cursor-wait disabled:bg-ink-700 disabled:text-bone-300"
+          >
+            {busy ? "Import en cours…" : "Lancer l'import automatique"}
+          </button>
+        </div>
+      </form>
+      {error && <p className="mt-3 text-sm text-blood-400">{error}</p>}
+      {results && (
+        <ul className="mt-4 space-y-2 text-sm">
+          {results.map((r) => (
+            <li
+              key={r.url}
+              className={`rounded-xl border px-3 py-2 ${
+                r.ok
+                  ? "border-emerald-500/40 bg-emerald-500/10"
+                  : "border-blood-600/40 bg-blood-600/10"
+              }`}
+            >
+              <span className="font-mono text-xs text-bone-300">{r.url}</span>
+              <br />
+              {r.ok && r.productId ? (
+                <>
+                  ✓ {r.detail} —{" "}
+                  <Link
+                    href={`/admin/produits/${r.productId}`}
+                    className="text-gold-400 hover:underline"
+                  >
+                    ouvrir la fiche
+                  </Link>
+                </>
+              ) : (
+                <>✗ {r.detail}</>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

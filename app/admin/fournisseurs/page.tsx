@@ -105,6 +105,31 @@ export default function AdminFournisseursPage() {
     }
   }
 
+  async function syncNow() {
+    setBusy(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/sync", { method: "POST" });
+      const data = (await res.json()) as {
+        error?: string;
+        report?: { scanned: number; updated: number; skipped: { reason: string }[] };
+      };
+      if (!res.ok || !data.report) {
+        setError(data.error ?? "Synchronisation impossible");
+        return;
+      }
+      const r = data.report;
+      setMessage(
+        `Sync : ${r.scanned} lien(s), ${r.updated} coût(s) mis à jour, ${r.skipped.length} ignoré(s)${
+          r.skipped[0] ? ` — ${r.skipped[0].reason}` : ""
+        }`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function savePricing(e: React.FormEvent) {
     e.preventDefault();
     if (!pricing) return;
@@ -136,6 +161,15 @@ export default function AdminFournisseursPage() {
           className="rounded-full bg-blood-600 px-6 py-2.5 text-sm font-medium transition-colors hover:bg-blood-500"
         >
           {showForm ? "Annuler" : "+ Nouveau fournisseur"}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void syncNow()}
+          title="Rafraîchit les coûts depuis les API fournisseurs (CJ). Automatisable via /api/cron/sync-suppliers + CRON_SECRET."
+          className="rounded-full border border-gold-500/50 px-6 py-2.5 text-sm text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950 disabled:cursor-wait disabled:border-ink-700 disabled:text-bone-300"
+        >
+          {busy ? "Sync…" : "⟳ Synchroniser les coûts"}
         </button>
       </div>
 

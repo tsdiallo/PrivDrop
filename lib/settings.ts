@@ -158,6 +158,11 @@ export const settingGroups: SettingGroup[] = [
         label: "Mot de passe administrateur",
         help: "Utilisé pour se connecter à /admin",
       },
+      {
+        key: "CRON_SECRET",
+        label: "Secret des tâches planifiées",
+        help: "Protège /api/cron/sync-suppliers (synchronisation automatique des coûts fournisseurs). Choisis une longue chaîne aléatoire.",
+      },
     ],
   },
 ];
