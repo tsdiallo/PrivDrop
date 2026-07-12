@@ -2,7 +2,8 @@
 // SQLite en développement ; passer à Postgres = changer provider + url.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -262,4 +263,25 @@ model Coupon {
   usedCount      Int       @default(0)
   active         Boolean   @default(true)
   createdAt      DateTime  @default(now())
+}
+
+// --- Administration multi-comptes (Phase E) ---
+
+model AdminUser {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  name         String
+  passwordHash String
+  role         String         @default("support") // owner | manager | support
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  sessions     AdminSession[]
+}
+
+model AdminSession {
+  token     String     @id
+  adminId   String?
+  admin     AdminUser? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  role      String // snapshot du rôle à la connexion (owner pour le mot de passe historique)
+  expiresAt DateTime
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isAuthenticated } from "@/lib/admin-auth";
+import { hasRole, isAuthenticated } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 
@@ -33,8 +33,8 @@ export async function GET(request: NextRequest) {
 
 // POST crée, PUT (avec id) met à jour.
 async function upsert(request: NextRequest, isUpdate: boolean) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   let body: unknown;
   try {

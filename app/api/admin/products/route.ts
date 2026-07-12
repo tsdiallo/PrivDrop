@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/admin-auth";
+import { hasRole, isAuthenticated } from "@/lib/admin-auth";
 import { getCategories } from "@/lib/catalog";
 import { adminCreateProduct, adminListProducts } from "@/lib/catalog-admin";
 import { productInputSchema } from "@/lib/validation/product";
@@ -13,8 +13,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   let body: unknown;
   try {

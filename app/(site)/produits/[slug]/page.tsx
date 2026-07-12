@@ -45,8 +45,55 @@ export default async function ProduitPage({ params }: Props) {
     .filter((p) => p.id !== product.id)
     .slice(0, 4);
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Product",
+        name: product.title,
+        description: product.shortDescription || product.description,
+        image: product.images.map((i) => i.url),
+        offers: {
+          "@type": "Offer",
+          priceCurrency: "EUR",
+          price: product.priceEur,
+          availability:
+            product.availability === "soldout"
+              ? "https://schema.org/OutOfStock"
+              : "https://schema.org/InStock",
+        },
+        ...(product.rating.count > 0
+          ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: product.rating.stars,
+                reviewCount: product.rating.count,
+              },
+            }
+          : {}),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Boutique", item: "/produits" },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: product.category,
+            item: `/produits?cat=${product.categorySlug}`,
+          },
+          { "@type": "ListItem", position: 3, name: product.title },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <nav className="text-sm text-bone-300">
         <Link href="/produits" className="hover:text-bone-100">
           Boutique

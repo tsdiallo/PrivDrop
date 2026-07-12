@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated, isDefaultPassword } from "@/lib/admin-auth";
+import { hasRole, isDefaultPassword } from "@/lib/admin-auth";
 import { getSettingStatuses, saveSettings } from "@/lib/settings";
 
 export async function GET(request: NextRequest) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "owner"))) {
+    return NextResponse.json({ error: "Réservé au propriétaire" }, { status: 403 });
   }
   return NextResponse.json({
     groups: await getSettingStatuses(),
@@ -13,8 +13,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "owner"))) {
+    return NextResponse.json({ error: "Réservé au propriétaire" }, { status: 403 });
   }
   let values: Record<string, string>;
   try {

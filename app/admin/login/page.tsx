@@ -5,6 +5,7 @@ import { useState } from "react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -17,10 +18,10 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ email, password }),
       });
       if (!res.ok) {
-        setError("Mot de passe incorrect");
+        setError("Identifiants incorrects");
         return;
       }
       router.push("/admin");
@@ -39,6 +40,13 @@ export default function AdminLoginPage() {
         — change-le dans Intégrations API → Sécurité dès la première connexion.
       </p>
       <form onSubmit={login} className="mt-8 space-y-4">
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="E-mail (vide = compte owner historique)"
+          className="w-full rounded-xl border border-ink-700 bg-ink-950 px-4 py-3 outline-none transition-colors focus:border-gold-500"
+        />
         <input
           type="password"
           required

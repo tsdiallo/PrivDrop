@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/admin-auth";
+import { hasRole, isAuthenticated } from "@/lib/admin-auth";
 import {
   adminArchiveProduct,
   adminGetProduct,
@@ -22,8 +22,8 @@ export async function GET(request: NextRequest, ctx: Ctx) {
 }
 
 export async function PUT(request: NextRequest, ctx: Ctx) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   const { id } = await ctx.params;
   let body: unknown;
@@ -54,8 +54,8 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
 // Suppression = archivage : le produit disparaît de la boutique mais reste
 // référencé par les commandes passées. Restauration via PUT status=published.
 export async function DELETE(request: NextRequest, ctx: Ctx) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   const { id } = await ctx.params;
   const ok = await adminArchiveProduct(id);

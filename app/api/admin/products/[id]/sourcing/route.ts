@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/admin-auth";
+import { hasRole, isAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { deleteProductLink, listProductLinks, upsertProductLink } from "@/lib/suppliers";
 import { linkInputSchema } from "@/lib/validation/supplier";
@@ -26,8 +26,8 @@ export async function GET(request: NextRequest, ctx: Ctx) {
 }
 
 export async function PUT(request: NextRequest, ctx: Ctx) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   const { id } = await ctx.params;
   if (!(await productExists(id))) {
@@ -54,8 +54,8 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(request: NextRequest, ctx: Ctx) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   const { id } = await ctx.params;
   const linkId = request.nextUrl.searchParams.get("linkId");

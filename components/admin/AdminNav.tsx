@@ -15,6 +15,7 @@ const links = [
   { href: "/admin/parametres", label: "Paramètres" },
   { href: "/admin/activite", label: "Activité" },
   { href: "/admin/integrations", label: "Intégrations API" },
+  { href: "/admin/equipe", label: "Équipe" },
 ];
 
 export default function AdminNav() {

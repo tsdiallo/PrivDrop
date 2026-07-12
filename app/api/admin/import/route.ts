@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/admin-auth";
+import { hasRole } from "@/lib/admin-auth";
 import { adminCreateProduct } from "@/lib/catalog-admin";
 import { logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -19,8 +19,8 @@ const artByCategory: Record<string, { from: string; to: string; glyph: string }>
 };
 
 export async function POST(request: NextRequest) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await hasRole(request, "manager"))) {
+    return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
   }
   let body: unknown;
   try {
