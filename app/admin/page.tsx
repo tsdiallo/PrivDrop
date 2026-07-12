@@ -18,6 +18,7 @@ interface OrderSummary {
 interface ProductSummary {
   status: string;
   availability: string;
+  marginAlert: boolean;
 }
 
 export default function AdminDashboard() {
@@ -49,6 +50,7 @@ export default function AdminDashboard() {
 
   const published = products?.filter((p) => p.status === "published") ?? [];
   const soldOut = published.filter((p) => p.availability === "soldout").length;
+  const marginAlerts = products?.filter((p) => p.marginAlert).length ?? 0;
   const integrations = groups?.flatMap((g) => (g.id === "securite" ? [] : g.settings)) ?? [];
   const configured = integrations.filter((s) => s.source !== null).length;
   const cashed = orders?.filter((o) => o.status !== "pending" && o.status !== "cancelled") ?? [];
@@ -77,6 +79,11 @@ export default function AdminDashboard() {
       href: "/admin/produits",
     },
     { label: "En rupture", value: String(soldOut), href: "/admin/produits" },
+    {
+      label: "Alertes marge",
+      value: products ? String(marginAlerts) : "…",
+      href: "/admin/produits",
+    },
     {
       label: "Intégrations configurées",
       value: groups ? `${configured}/${integrations.length}` : "…",

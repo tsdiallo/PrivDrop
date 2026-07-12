@@ -6,7 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 const links = [
   { href: "/admin", label: "Tableau de bord" },
   { href: "/admin/produits", label: "Produits" },
+  { href: "/admin/import", label: "Import produit" },
+  { href: "/admin/fournisseurs", label: "Fournisseurs" },
   { href: "/admin/commandes", label: "Commandes" },
+  { href: "/admin/activite", label: "Activité" },
   { href: "/admin/integrations", label: "Intégrations API" },
 ];
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import SourcingSection from "@/components/admin/SourcingSection";
 
 // Éditeur produit : création (/admin/produits/nouveau) et édition.
 // Suppression = archivage (le produit reste lié aux commandes passées).
@@ -558,6 +559,14 @@ export default function AdminProduitEditorPage() {
           </div>
         ))}
       </section>
+
+      {!isNew && (
+        <SourcingSection
+          productId={id}
+          priceEur={Number(form.priceEur) || 0}
+          variants={form.variants.map((v) => ({ id: v.id, title: v.title }))}
+        />
+      )}
 
       <div className="sticky bottom-4 mt-8 flex items-center gap-4 rounded-2xl border border-ink-700/60 bg-ink-900/95 p-4 backdrop-blur">
         <button

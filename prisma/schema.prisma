@@ -50,6 +50,7 @@ model Product {
   images           ProductImage[]
   reviews          Review[]
   wishlistedBy     WishlistItem[]
+  supplierLinks    SupplierProductLink[]
 }
 
 model ProductVariant {
@@ -176,4 +177,56 @@ model Review {
 model Setting {
   key   String @id
   value String
+}
+
+// --- Dropshipping (Phase B) ---
+
+model Supplier {
+  id           String                @id @default(cuid())
+  name         String
+  type         String                @default("autre") // aliexpress | alibaba | cj | zendrop | autre
+  website      String                @default("")
+  contact      String                @default("")
+  leadTimeDays Int?
+  reliability  Int                   @default(3) // notation interne 1–5
+  active       Boolean               @default(true)
+  notes        String                @default("")
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  links        SupplierProductLink[]
+}
+
+model SupplierProductLink {
+  id              String    @id @default(cuid())
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplierId      String
+  supplier        Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  url             String
+  supplierSku     String    @default("")
+  costEur         Float
+  shippingCostEur Float     @default(0)
+  leadTimeDays    Int?
+  moq             Int       @default(1)
+  /// JSON { variantIdLocal: référence fournisseur }
+  variantMapping  String    @default("{}")
+  notes           String    @default("")
+  isPrimary       Boolean   @default(true)
+  lastSyncedAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([productId, supplierId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  actor     String   @default("admin")
+  action    String // create | update | archive | status | settings | import
+  entity    String // product | supplier | link | order | settings
+  entityId  String
+  summary   String
+  before    String?
+  after     String?
 }

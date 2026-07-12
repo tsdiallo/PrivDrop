@@ -17,6 +17,9 @@ interface ProductRow {
   variantCount: number;
   ratingCount: number;
   updatedAt: string;
+  costEur: number | null;
+  marginPct: number | null;
+  marginAlert: boolean;
 }
 
 const statusMeta: Record<string, { label: string; className: string }> = {
@@ -82,6 +85,7 @@ export default function AdminProduitsPage() {
               <th className="px-4 py-3">Statut</th>
               <th className="px-4 py-3">Catégorie</th>
               <th className="px-4 py-3">Prix</th>
+              <th className="px-4 py-3">Marge</th>
               <th className="px-4 py-3">Dispo</th>
               <th className="px-4 py-3">Variantes</th>
               <th className="px-4 py-3">Avis</th>
@@ -116,6 +120,25 @@ export default function AdminProduitsPage() {
                     </span>
                   )}
                 </td>
+                <td className="px-4 py-3">
+                  {p.marginPct === null ? (
+                    <span className="text-bone-300/50" title="Aucun sourcing fournisseur">
+                      —
+                    </span>
+                  ) : (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        p.marginAlert
+                          ? "bg-blood-600/15 text-blood-400"
+                          : "bg-emerald-500/15 text-emerald-400"
+                      }`}
+                      title={p.costEur !== null ? `Coût total ${p.costEur.toFixed(2)} €` : undefined}
+                    >
+                      {p.marginAlert && "⚠ "}
+                      {p.marginPct} %
+                    </span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-bone-300">
                   {availabilityLabel[p.availability] ?? p.availability}
                 </td>
@@ -125,7 +148,7 @@ export default function AdminProduitsPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-bone-300">
+                <td colSpan={8} className="px-4 py-10 text-center text-bone-300">
                   Aucun produit ne correspond.
                 </td>
               </tr>

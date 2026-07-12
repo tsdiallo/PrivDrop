@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/admin-auth";
+import { logAudit } from "@/lib/audit";
 import { listOrders, updateOrder, type OrderStatus } from "@/lib/orders-server";
 
 const STATUSES: OrderStatus[] = ["pending", "paid", "shipped", "delivered", "cancelled"];
@@ -36,5 +37,17 @@ export async function PATCH(request: NextRequest) {
   if (!updated) {
     return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
   }
+  await logAudit({
+    action: "status",
+    entity: "order",
+    entityId: payload.reference,
+    summary: `Commande ${payload.reference} : ${[
+      patch.status ? `statut → ${patch.status}` : null,
+      patch.tracking ? `suivi ${patch.tracking}` : null,
+    ]
+      .filter(Boolean)
+      .join(", ")}`,
+    after: patch,
+  });
   return NextResponse.json({ orders: await listOrders() });
 }

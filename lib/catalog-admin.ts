@@ -1,6 +1,9 @@
 // Gestion du catalogue côté back office (CRUD complet, brouillons inclus).
 
 import { db } from "./db";
+import { logAudit } from "./audit";
+import { getPricingRules, marginPct } from "./pricing";
+import { primaryCostByProduct } from "./suppliers";
 import type { ProductInput } from "./validation/product";
 
 export interface AdminProductSummary {
@@ -16,6 +19,12 @@ export interface AdminProductSummary {
   variantCount: number;
   ratingCount: number;
   updatedAt: string;
+  /** Coût total du fournisseur principal (produit + port), null sans sourcing. */
+  costEur: number | null;
+  /** Marge en % du prix de vente, null sans sourcing. */
+  marginPct: number | null;
+  /** true si la marge est sous le seuil configuré. */
+  marginAlert: boolean;
 }
 
 export interface AdminProduct extends Omit<ProductInput, "variants"> {
@@ -50,24 +59,36 @@ async function uniqueSlug(base: string, excludeId?: string): Promise<string> {
 }
 
 export async function adminListProducts(): Promise<AdminProductSummary[]> {
-  const rows = await db.product.findMany({
-    include: { category: true, _count: { select: { variants: true } } },
-    orderBy: { updatedAt: "desc" },
+  const [rows, costs, rules] = await Promise.all([
+    db.product.findMany({
+      include: { category: true, _count: { select: { variants: true } } },
+      orderBy: { updatedAt: "desc" },
+    }),
+    primaryCostByProduct(),
+    getPricingRules(),
+  ]);
+  return rows.map((r) => {
+    const cost = costs.get(r.id) ?? null;
+    const margin = marginPct(r.priceEur, cost);
+    return {
+      id: r.id,
+      slug: r.slug,
+      title: r.title,
+      status: r.status,
+      category: r.category.title,
+      priceEur: r.priceEur,
+      compareAtEur: r.compareAtEur,
+      availability: r.availability,
+      isNew: r.isNew,
+      variantCount: r._count.variants,
+      ratingCount: r.ratingCount,
+      updatedAt: r.updatedAt.toISOString(),
+      costEur: cost,
+      marginPct: margin,
+      marginAlert:
+        r.status === "published" && margin !== null && margin < rules.minMarginPct,
+    };
   });
-  return rows.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    title: r.title,
-    status: r.status,
-    category: r.category.title,
-    priceEur: r.priceEur,
-    compareAtEur: r.compareAtEur,
-    availability: r.availability,
-    isNew: r.isNew,
-    variantCount: r._count.variants,
-    ratingCount: r.ratingCount,
-    updatedAt: r.updatedAt.toISOString(),
-  }));
 }
 
 export async function adminGetProduct(id: string): Promise<AdminProduct | undefined> {
@@ -152,6 +173,13 @@ export async function adminCreateProduct(input: ProductInput): Promise<AdminProd
       },
     },
   });
+  await logAudit({
+    action: "create",
+    entity: "product",
+    entityId: row.id,
+    summary: `Produit créé : ${input.title} (${input.status})`,
+    after: input,
+  });
   return (await adminGetProduct(row.id))!;
 }
 
@@ -204,6 +232,14 @@ export async function adminUpdateProduct(
           }),
     ),
   ]);
+  await logAudit({
+    action: "update",
+    entity: "product",
+    entityId: id,
+    summary: `Produit modifié : ${input.title} (${input.status})`,
+    before: existing,
+    after: input,
+  });
   return adminGetProduct(id);
 }
 
@@ -212,5 +248,12 @@ export async function adminArchiveProduct(id: string): Promise<boolean> {
   const existing = await db.product.findUnique({ where: { id } });
   if (!existing) return false;
   await db.product.update({ where: { id }, data: { status: "archived" } });
+  await logAudit({
+    action: "archive",
+    entity: "product",
+    entityId: id,
+    summary: `Produit archivé : ${existing.title}`,
+    before: existing,
+  });
   return true;
 }
