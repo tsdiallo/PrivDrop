@@ -41,6 +41,8 @@ export interface ServerOrder {
   totalEur: number;
   tracking: string | null;
   internalNotes: string;
+  couponCode: string | null;
+  discountEur: number;
   returnRequest: ReturnRequestData | null;
 }
 
@@ -87,6 +89,8 @@ function mapOrder(
     totalEur: row.totalEur,
     tracking: row.tracking,
     internalNotes: row.internalNotes,
+    couponCode: row.couponCode,
+    discountEur: row.discountEur,
     returnRequest: ret
       ? {
           id: ret.id,
@@ -123,6 +127,8 @@ export async function createOrder(input: {
   subtotalEur: number;
   shippingEur: number;
   totalEur: number;
+  couponCode?: string | null;
+  discountEur?: number;
 }): Promise<ServerOrder> {
   const row = await db.order.create({
     data: {
@@ -140,6 +146,8 @@ export async function createOrder(input: {
       subtotalEur: input.subtotalEur,
       shippingEur: input.shippingEur,
       totalEur: input.totalEur,
+      couponCode: input.couponCode ?? null,
+      discountEur: input.discountEur ?? 0,
       items: {
         create: input.lines.map((l) => ({
           productId: l.productId,

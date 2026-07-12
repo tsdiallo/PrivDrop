@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FREE_SHIPPING_THRESHOLD_EUR, SHIPPING_EUR, useCart } from "@/lib/cart";
+import type { ShopConfig } from "@/lib/shop-config";
 import { saveOrder } from "@/lib/orders";
 import type { PaymentMethod } from "@/lib/payments";
 import { formatPrice } from "@/lib/products";
@@ -45,9 +46,59 @@ export default function CommandePage() {
   const [customer, setCustomer] = useState(emptyCustomer);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [config, setConfig] = useState<ShopConfig>({
+    shippingEur: SHIPPING_EUR,
+    freeShippingThresholdEur: FREE_SHIPPING_THRESHOLD_EUR,
+    deliveryEstimate: "10–20 jours ouvrés",
+  });
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; discountEur: number; label: string } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
-  const shipping = subtotalEur >= FREE_SHIPPING_THRESHOLD_EUR ? 0 : SHIPPING_EUR;
-  const total = subtotalEur + shipping;
+  useEffect(() => {
+    fetch("/api/shop-config")
+      .then(async (res) => {
+        if (res.ok) setConfig(((await res.json()) as { config: ShopConfig }).config);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  async function applyCoupon() {
+    setCouponError(null);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: couponInput,
+          lines: lines.map((l) => ({
+            productId: l.productId,
+            variantId: l.variantId,
+            qty: l.qty,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        result?: { valid: boolean; reason?: string; code?: string; discountEur?: number; label?: string };
+      };
+      if (!data.result?.valid) {
+        setCoupon(null);
+        setCouponError(data.result?.reason ?? "Code invalide");
+        return;
+      }
+      setCoupon({
+        code: data.result.code!,
+        discountEur: data.result.discountEur!,
+        label: data.result.label!,
+      });
+    } catch {
+      setCouponError("Vérification impossible, réessaie.");
+    }
+  }
+
+  const shipping = subtotalEur >= config.freeShippingThresholdEur ? 0 : config.shippingEur;
+  const discount = Math.min(coupon?.discountEur ?? 0, subtotalEur);
+  const total = Math.round((subtotalEur - discount + shipping) * 100) / 100;
 
   // Client connecté : pré-remplit le formulaire avec l'adresse par défaut du
   // carnet, sans écraser une saisie déjà commencée.
@@ -87,6 +138,7 @@ export default function CommandePage() {
           })),
           method,
           customer,
+          couponCode: coupon?.code,
         }),
       });
       const data = (await res.json()) as {
@@ -246,11 +298,35 @@ export default function CommandePage() {
         </section>
 
         <aside className="h-fit rounded-2xl border border-ink-700/60 bg-ink-900 p-6">
+          <div className="mb-4 flex gap-2">
+            <input
+              type="text"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+              placeholder="Code promo"
+              className="w-full rounded-full border border-ink-700 bg-ink-950 px-4 py-2 font-mono text-xs uppercase outline-none transition-colors focus:border-gold-500"
+            />
+            <button
+              type="button"
+              disabled={!couponInput.trim()}
+              onClick={() => void applyCoupon()}
+              className="shrink-0 rounded-full border border-gold-500/50 px-4 py-2 text-xs text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950 disabled:border-ink-700 disabled:text-bone-300/50"
+            >
+              Appliquer
+            </button>
+          </div>
+          {couponError && <p className="mb-3 text-xs text-blood-400">{couponError}</p>}
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
               <dt className="text-bone-300">Sous-total</dt>
               <dd>{formatPrice(subtotalEur)}</dd>
             </div>
+            {coupon && (
+              <div className="flex justify-between text-gold-400">
+                <dt>Code {coupon.code} ({coupon.label})</dt>
+                <dd>-{formatPrice(discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-bone-300">Livraison</dt>
               <dd>{shipping === 0 ? "Offerte" : formatPrice(shipping)}</dd>

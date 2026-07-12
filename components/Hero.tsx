@@ -1,4 +1,7 @@
-export default function Hero() {
+import { getCmsContent } from "@/lib/cms";
+
+export default async function Hero() {
+  const { hero } = await getCmsContent();
   return (
     <section className="relative flex min-h-[85vh] items-center overflow-hidden">
       {/* Visuel plein écran : placeholder en dégradé + kanji, à remplacer par la
@@ -15,17 +18,14 @@ export default function Hero() {
       </span>
       <div className="relative mx-auto w-full max-w-6xl px-4 py-24 sm:px-6">
         <p className="mb-4 text-sm uppercase tracking-[0.3em] text-gold-400">
-          Drop limité — Édition Écarlate
+          {hero.kicker}
         </p>
         <h1 className="max-w-3xl font-display text-6xl leading-[0.95] tracking-wide sm:text-8xl">
-          Porte la légende.
+          {hero.title1}
           <br />
-          <span className="text-blood-500">Rejoins le combat.</span>
+          <span className="text-blood-500">{hero.title2}</span>
         </h1>
-        <p className="mt-6 max-w-xl text-lg text-bone-300">
-          Figurines collector, streetwear et katanas déco inspirés des plus grands
-          récits Shonen. Pièces sélectionnées, livraison suivie partout.
-        </p>
+        <p className="mt-6 max-w-xl text-lg text-bone-300">{hero.subtitle}</p>
         <div className="mt-10 flex flex-wrap gap-4">
           <a
             href="#best-sellers"

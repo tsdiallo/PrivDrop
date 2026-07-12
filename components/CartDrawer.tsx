@@ -1,13 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { FREE_SHIPPING_THRESHOLD_EUR, useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/products";
 
 export default function CartDrawer() {
   const { lines, subtotalEur, isOpen, close, setQty, remove } = useCart();
-  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD_EUR - subtotalEur);
-  const progress = Math.min(100, (subtotalEur / FREE_SHIPPING_THRESHOLD_EUR) * 100);
+  const [threshold, setThreshold] = useState(FREE_SHIPPING_THRESHOLD_EUR);
+
+  useEffect(() => {
+    fetch("/api/shop-config")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { config } = (await res.json()) as {
+          config: { freeShippingThresholdEur: number };
+        };
+        setThreshold(config.freeShippingThresholdEur);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const remaining = Math.max(0, threshold - subtotalEur);
+  const progress = Math.min(100, (subtotalEur / threshold) * 100);
 
   return (
     <div

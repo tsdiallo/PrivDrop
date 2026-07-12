@@ -10,6 +10,9 @@ const links = [
   { href: "/admin/fournisseurs", label: "Fournisseurs" },
   { href: "/admin/commandes", label: "Commandes" },
   { href: "/admin/clients", label: "Clients" },
+  { href: "/admin/promotions", label: "Promotions" },
+  { href: "/admin/contenu", label: "Contenu" },
+  { href: "/admin/parametres", label: "Paramètres" },
   { href: "/admin/activite", label: "Activité" },
   { href: "/admin/integrations", label: "Intégrations API" },
 ];

@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getCmsContent } from "@/lib/cms";
+
+// La FAQ est servie par le contenu éditable (Back office → Contenu) ;
+// régénération toutes les 60 s.
+export const revalidate = 60;
 
 // Pages légales et d'information. Contenu statique en Phase A ; passera
 // dans le CMS administrable en Phase D. À faire relire par un conseil
@@ -130,7 +135,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function InfoPage({ params }: Props) {
   const { page } = await params;
-  const def = pages[page];
+  let def = pages[page];
+  if (page === "faq") {
+    const { faq } = await getCmsContent();
+    def = {
+      title: "Questions fréquentes",
+      sections: faq.map((f) => ({ heading: f.q, body: f.a })),
+    };
+  }
   if (!def) notFound();
 
   return (

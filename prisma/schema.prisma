@@ -141,6 +141,8 @@ model Order {
   totalEur    Float
   tracking      String?
   internalNotes String      @default("")
+  couponCode    String?
+  discountEur   Float       @default(0)
   items         OrderItem[]
   returnRequests ReturnRequest[]
 }
@@ -244,4 +246,20 @@ model ReturnRequest {
   adminNotes String   @default("")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+}
+
+// --- Promotions (Phase D) ---
+
+model Coupon {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  type           String // percent | fixed
+  value          Float // % (1-90) ou montant en EUR
+  minSubtotalEur Float     @default(0)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  maxUses        Int?
+  usedCount      Int       @default(0)
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
 }

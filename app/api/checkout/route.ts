@@ -5,7 +5,8 @@ import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSessionUser } from "@/lib/users-server";
 import { createCheckoutSession, type CheckoutCustomer, type PaymentMethod } from "@/lib/payments";
 import { effectivePrice } from "@/lib/products";
-import { shippingFor } from "@/lib/shipping";
+import { checkCoupon, consumeCoupon } from "@/lib/coupons";
+import { getShopConfig, shippingForConfig } from "@/lib/shop-config";
 
 // Création d'une session de paiement. Les prix sont TOUJOURS relus côté
 // serveur depuis le catalogue — le client n'envoie que des identifiants
@@ -15,6 +16,7 @@ interface Payload {
   lines: { productId: string; variantId?: string | null; qty: number }[];
   method: PaymentMethod;
   customer: CheckoutCustomer;
+  couponCode?: string;
 }
 
 const METHODS: PaymentMethod[] = ["card", "momo", "paypal"];
@@ -81,16 +83,39 @@ export async function POST(request: NextRequest) {
   }
 
   const subtotalEur = lines.reduce((sum, l) => sum + l.qty * l.priceEur, 0);
-  const shippingEur = shippingFor(subtotalEur);
+  const config = await getShopConfig();
+  const shippingEur = shippingForConfig(subtotalEur, config);
+
+  // Coupon : revalidé côté serveur, remise plafonnée au sous-total.
+  let discountEur = 0;
+  let couponCode: string | null = null;
+  if (payload.couponCode) {
+    const coupon = await checkCoupon(payload.couponCode, subtotalEur);
+    if (!coupon.valid) {
+      return NextResponse.json({ error: `Code promo : ${coupon.reason}` }, { status: 400 });
+    }
+    discountEur = coupon.discountEur ?? 0;
+    couponCode = coupon.code ?? null;
+  }
+  const totalEur = Math.round((subtotalEur - discountEur + shippingEur) * 100) / 100;
 
   try {
+    const providerLines =
+      discountEur > 0
+        ? [{ title: `Commande PrivDrop (remise ${couponCode})`, qty: 1, unitPriceEur: totalEur }]
+        : [
+            ...lines.map((l) => ({
+              title: l.variantTitle ? `${l.title} — ${l.variantTitle}` : l.title,
+              qty: l.qty,
+              unitPriceEur: l.priceEur,
+            })),
+            ...(shippingEur > 0
+              ? [{ title: "Livraison", qty: 1, unitPriceEur: shippingEur }]
+              : []),
+          ];
     const session = await createCheckoutSession({
-      lines: lines.map((l) => ({
-        title: l.variantTitle ? `${l.title} — ${l.variantTitle}` : l.title,
-        qty: l.qty,
-        unitPriceEur: l.priceEur,
-      })),
-      totalEur: subtotalEur + shippingEur,
+      lines: providerLines,
+      totalEur,
       method: payload.method,
       customer,
       origin: request.nextUrl.origin,
@@ -118,8 +143,11 @@ export async function POST(request: NextRequest) {
       })),
       subtotalEur,
       shippingEur,
-      totalEur: subtotalEur + shippingEur,
+      totalEur,
+      couponCode,
+      discountEur,
     });
+    if (couponCode) await consumeCoupon(couponCode);
     if (order.status === "paid") {
       void sendOrderPaidEmail(order).catch(() => undefined);
     }
@@ -130,7 +158,8 @@ export async function POST(request: NextRequest) {
       demo: session.demo,
       subtotalEur,
       shippingEur,
-      totalEur: subtotalEur + shippingEur,
+      discountEur,
+      totalEur,
     });
   } catch (err) {
     console.error("checkout:", err);
