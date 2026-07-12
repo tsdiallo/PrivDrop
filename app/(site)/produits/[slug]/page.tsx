@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
 import ProductCard from "@/components/ProductCard";
+import ReviewsSection from "@/components/ReviewsSection";
 import Stars from "@/components/Stars";
 import WishlistButton from "@/components/WishlistButton";
 import { formatPrice, getProduct, getProductsByCategory, products } from "@/lib/products";
@@ -114,6 +115,8 @@ export default async function ProduitPage({ params }: Props) {
           </ul>
         </div>
       </div>
+
+      <ReviewsSection productId={product.id} />
 
       {related.length > 0 && (
         <section className="pt-20">

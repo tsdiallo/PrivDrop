@@ -170,6 +170,14 @@ export default function DetailCommandePage() {
                     <span className="font-medium">{line.title}</span>
                   )}
                   <p className="text-sm text-bone-300">Quantité : {line.qty}</p>
+                  {product && (order.status === "paid" || order.status === "shipped" || order.status === "delivered") && (
+                    <Link
+                      href={`/produits/${product.slug}#avis`}
+                      className="text-sm text-gold-400 hover:underline"
+                    >
+                      Laisser un avis
+                    </Link>
+                  )}
                 </div>
                 <span className="font-semibold text-gold-400">
                   {formatPrice(line.priceEur * line.qty)}

@@ -15,6 +15,15 @@ Boutique e-commerce premium de dropshipping centrée sur la culture **Shonen**
   de prestataires ([`lib/payments.ts`](lib/payments.ts)) — Stripe (CB, wallets)
   et CinetPay (Orange Money, MTN MoMo, Wave). Sans clés API (`.env.example`),
   le flux tourne en **mode démo** jusqu'à la page de confirmation.
+- 👤 **Espace client** (`/compte`) : comptes (scrypt + sessions httpOnly),
+  historique et détail de commandes avec timeline et suivi 17TRACK, carnet
+  d'adresses, favoris, avis produits avec badge « Achat vérifié ».
+- 🛠️ **Back office** (`/admin`) : tableau de bord, commandes (statuts,
+  tracking), catalogue, et page Intégrations API où coller les clés
+  (Stripe, CinetPay, CJ/DSers, Klaviyo, 17TRACK…). Webhooks :
+  `/api/webhooks/stripe` et `/api/webhooks/cinetpay`.
+- 🗄️ Données (comptes, commandes, avis, clés) dans `data/` (hors git) —
+  à remplacer par une base pour un déploiement serverless/multi-instance.
 
 ## Démarrer
 
