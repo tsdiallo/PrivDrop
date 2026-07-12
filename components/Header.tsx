@@ -42,10 +42,16 @@ export default function Header() {
               </Link>
             ))}
           </nav>
+          <Link
+            href="/compte"
+            className="ml-auto shrink-0 text-sm text-bone-300 transition-colors hover:text-bone-100 sm:ml-0"
+          >
+            Compte
+          </Link>
           <button
             type="button"
             onClick={open}
-            className="relative ml-auto shrink-0 rounded-full border border-gold-500/50 px-4 py-1.5 text-sm text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950 sm:ml-0"
+            className="relative shrink-0 rounded-full border border-gold-500/50 px-4 py-1.5 text-sm text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950"
           >
             Panier
             {count > 0 && (

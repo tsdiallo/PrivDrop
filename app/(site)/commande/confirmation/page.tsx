@@ -88,12 +88,22 @@ function Confirmation() {
         ))}
       </ol>
 
-      <Link
-        href="/produits"
-        className="mt-12 inline-block rounded-full bg-blood-600 px-8 py-3 font-medium transition-colors hover:bg-blood-500"
-      >
-        Continuer les emplettes
-      </Link>
+      <div className="mt-12 flex flex-wrap gap-4">
+        <Link
+          href="/produits"
+          className="inline-block rounded-full bg-blood-600 px-8 py-3 font-medium transition-colors hover:bg-blood-500"
+        >
+          Continuer les emplettes
+        </Link>
+        {reference && (
+          <Link
+            href={`/compte/commandes/${encodeURIComponent(reference)}`}
+            className="inline-block rounded-full border border-gold-500/50 px-8 py-3 font-medium text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950"
+          >
+            Suivre dans mon compte
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

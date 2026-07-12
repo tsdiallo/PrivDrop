@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FREE_SHIPPING_THRESHOLD_EUR, SHIPPING_EUR, useCart } from "@/lib/cart";
 import { saveOrder } from "@/lib/orders";
 import type { PaymentMethod } from "@/lib/payments";
 import { formatPrice } from "@/lib/products";
+import type { PublicUser } from "@/lib/users-server";
 
 // Checkout : coordonnées de livraison + choix du moyen de paiement.
 // La session est créée côté serveur (/api/checkout) qui relit les prix du
@@ -47,6 +48,29 @@ export default function CommandePage() {
 
   const shipping = subtotalEur >= FREE_SHIPPING_THRESHOLD_EUR ? 0 : SHIPPING_EUR;
   const total = subtotalEur + shipping;
+
+  // Client connecté : pré-remplit le formulaire avec l'adresse par défaut du
+  // carnet, sans écraser une saisie déjà commencée.
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { user } = (await res.json()) as { user: PublicUser };
+        const addr = user.addresses.find((a) => a.isDefault) ?? user.addresses[0];
+        setCustomer((prev) => {
+          if (Object.values(prev).some((v) => v.trim())) return prev;
+          return {
+            email: user.email,
+            name: addr?.name ?? user.name,
+            address: addr?.address ?? "",
+            city: addr?.city ?? "",
+            country: addr?.country ?? "",
+            phone: addr?.phone ?? "",
+          };
+        });
+      })
+      .catch(() => undefined);
+  }, []);
 
   async function pay() {
     setSubmitting(true);

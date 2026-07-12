@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createOrder } from "@/lib/orders-server";
+import { getSessionUser } from "@/lib/users-server";
 import { createCheckoutSession, type CheckoutCustomer, type PaymentMethod } from "@/lib/payments";
 import { products } from "@/lib/products";
 import { shippingFor } from "@/lib/shipping";
@@ -69,11 +70,14 @@ export async function POST(request: NextRequest) {
 
     // Commande enregistrée côté serveur : en mode démo elle passe payée
     // directement ; sinon elle reste en attente jusqu'à la confirmation du
-    // webhook du prestataire (jamais du retour navigateur).
+    // webhook du prestataire (jamais du retour navigateur). Rattachée au
+    // compte client si une session est ouverte.
+    const sessionUser = await getSessionUser(request);
     await createOrder({
       reference: session.reference,
       status: session.demo ? "paid" : "pending",
       demo: session.demo,
+      userId: sessionUser?.id ?? null,
       method: payload.method,
       customer,
       lines: lines.map((l) => ({

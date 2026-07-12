@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
 import ProductCard from "@/components/ProductCard";
 import Stars from "@/components/Stars";
+import WishlistButton from "@/components/WishlistButton";
 import { formatPrice, getProduct, getProductsByCategory, products } from "@/lib/products";
 
 interface Props {
@@ -95,8 +96,11 @@ export default async function ProduitPage({ params }: Props) {
             )}
           </div>
           <p className="mt-6 leading-relaxed text-bone-300">{product.description}</p>
-          <div className="mt-8">
-            <AddToCart product={product} />
+          <div className="mt-8 flex items-center gap-3">
+            <div className="flex-1">
+              <AddToCart product={product} />
+            </div>
+            <WishlistButton productId={product.id} />
           </div>
           <ul className="mt-8 space-y-2 border-t border-ink-700/60 pt-6 text-sm text-bone-300">
             {reassurance.map((item) => (

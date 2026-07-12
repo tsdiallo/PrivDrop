@@ -25,6 +25,8 @@ export interface ServerOrder {
   status: OrderStatus;
   /** true si la session de paiement était simulée (aucun prestataire configuré). */
   demo: boolean;
+  /** Compte client à l'origine de la commande, null pour une commande invité. */
+  userId: string | null;
   method: PaymentMethod;
   customer: CheckoutCustomer;
   lines: ServerOrderLine[];
