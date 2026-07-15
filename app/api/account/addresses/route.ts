@@ -25,7 +25,8 @@ const updateSchema = fieldsSchema
   .extend({ id: z.string().trim().min(1) })
   .strict()
   .refine(
-    ({ id: _id, ...patch }) => Object.values(patch).some((value) => value !== undefined),
+    (value) =>
+      Object.entries(value).some(([key, field]) => key !== "id" && field !== undefined),
     { message: "Aucune modification demandée" },
   );
 
