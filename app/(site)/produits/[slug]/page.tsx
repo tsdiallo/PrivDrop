@@ -35,6 +35,11 @@ const reassurance = [
   "Paiement sécurisé : CB, Apple Pay, PayPal, Orange Money, MTN MoMo, Wave",
 ];
 
+/** Empêche une valeur administrable de fermer la balise script JSON-LD. */
+function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
 export default async function ProduitPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProduct(slug);
@@ -92,7 +97,7 @@ export default async function ProduitPage({ params }: Props) {
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <nav className="text-sm text-bone-300">
         <Link href="/produits" className="hover:text-bone-100">
