@@ -1,15 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { ADMIN_COOKIE, adminLogin, adminLogout, isDefaultPassword } from "@/lib/admin-auth";
 
+const schema = z
+  .object({
+    email: z.string().trim().email().max(254).optional().or(z.literal("")),
+    password: z.string().min(1).max(200),
+  })
+  .strict();
+
 export async function POST(request: NextRequest) {
-  let payload: { email?: string; password?: string } = {};
+  let body: unknown;
   try {
-    payload = (await request.json()) as typeof payload;
+    body = await request.json();
   } catch {
-    /* corps invalide → refus */
+    return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
 
-  const session = await adminLogin(payload.email ?? "", payload.password ?? "");
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
+  }
+
+  const session = await adminLogin(parsed.data.email ?? "", parsed.data.password);
   if (!session) {
     return NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
   }
