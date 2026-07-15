@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import {
   createSession,
   destroySession,
@@ -8,16 +9,28 @@ import {
   verifyPassword,
 } from "@/lib/users-server";
 
+const schema = z
+  .object({
+    email: z.string().trim().email().max(254),
+    password: z.string().min(1).max(200),
+  })
+  .strict();
+
 export async function POST(request: NextRequest) {
-  let payload: { email?: string; password?: string };
+  let body: unknown;
   try {
-    payload = (await request.json()) as typeof payload;
+    body = await request.json();
   } catch {
     return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
 
-  const user = await findUserByEmail(payload.email ?? "");
-  if (!user || !verifyPassword(payload.password ?? "", user.passwordHash)) {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "E-mail ou mot de passe incorrect" }, { status: 401 });
+  }
+
+  const user = await findUserByEmail(parsed.data.email);
+  if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
     return NextResponse.json({ error: "E-mail ou mot de passe incorrect" }, { status: 401 });
   }
 
