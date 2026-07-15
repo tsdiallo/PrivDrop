@@ -3,8 +3,7 @@
 // Trois fournisseurs derrière une même interface :
 //  - Stripe (CB, Apple Pay, Google Pay) pour Europe / US ;
 //  - CinetPay (Orange Money, MTN MoMo, Wave) pour l'Afrique francophone ;
-//  - un mode démo qui simule la session quand les clés API ne sont pas
-//    configurées (voir .env.example), pour développer le flux de bout en bout.
+//  - un mode démo réservé au développement, sauf activation explicite.
 //
 // En production, la confirmation ferme de la commande doit venir du webhook
 // du fournisseur (checkout.session.completed chez Stripe, notify_url chez
@@ -53,6 +52,10 @@ function newReference(): string {
   return `PD-${stamp}-${entropy}`;
 }
 
+function demoPaymentsAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_PAYMENTS === "true";
+}
+
 function demoSession(input: CheckoutInput, reference: string): CheckoutSession {
   return {
     reference,
@@ -61,30 +64,40 @@ function demoSession(input: CheckoutInput, reference: string): CheckoutSession {
   };
 }
 
+function missingProvider(input: CheckoutInput, reference: string, provider: string): CheckoutSession {
+  if (demoPaymentsAllowed()) return demoSession(input, reference);
+  throw new Error(`${provider} n'est pas configuré en production`);
+}
+
 export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSession> {
   const reference = newReference();
 
   // Une commande intégralement remisée ne doit pas être envoyée à un
-  // prestataire qui refuserait un montant nul.
+  // prestataire qui refuserait un montant nul. Ce cas est payé sans fournisseur.
   if (input.totalEur <= 0) return demoSession(input, reference);
 
   // Clés lues dans le magasin de réglages (back office → Intégrations API),
   // avec repli sur les variables d'environnement.
   if (input.method === "card") {
     const stripeKey = await getSecret("STRIPE_SECRET_KEY");
-    if (stripeKey) return stripeSession(input, reference, stripeKey);
+    return stripeKey
+      ? stripeSession(input, reference, stripeKey)
+      : missingProvider(input, reference, "Stripe");
   }
+
   if (input.method === "momo") {
     const [apiKey, siteId] = await Promise.all([
       getSecret("CINETPAY_API_KEY"),
       getSecret("CINETPAY_SITE_ID"),
     ]);
-    if (apiKey && siteId) return cinetpaySession(input, reference, apiKey, siteId);
+    return apiKey && siteId
+      ? cinetpaySession(input, reference, apiKey, siteId)
+      : missingProvider(input, reference, "CinetPay");
   }
 
-  // Mode démo : aucun prestataire configuré pour ce moyen de paiement.
-  // PayPal reste volontairement dans ce mode tant que son connecteur n'est pas implémenté.
-  return demoSession(input, reference);
+  // Le bouton PayPal reste visible dans l'interface historique, mais aucun
+  // connecteur n'existe encore : jamais de commande gratuite silencieuse en prod.
+  return missingProvider(input, reference, "PayPal");
 }
 
 // --- Stripe Checkout (https://docs.stripe.com/api/checkout/sessions/create) ---
@@ -101,25 +114,29 @@ async function stripeSession(
     success_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}`,
     cancel_url: `${input.origin}/commande`,
   });
-  input.lines.forEach(({ title, qty, unitPriceEur }, i) => {
-    params.set(`line_items[${i}][quantity]`, String(qty));
-    params.set(`line_items[${i}][price_data][currency]`, "eur");
-    params.set(`line_items[${i}][price_data][unit_amount]`, String(Math.round(unitPriceEur * 100)));
-    params.set(`line_items[${i}][price_data][product_data][name]`, title);
+  input.lines.forEach(({ title, qty, unitPriceEur }, index) => {
+    params.set(`line_items[${index}][quantity]`, String(qty));
+    params.set(`line_items[${index}][price_data][currency]`, "eur");
+    params.set(
+      `line_items[${index}][price_data][unit_amount]`,
+      String(Math.round(unitPriceEur * 100)),
+    );
+    params.set(`line_items[${index}][price_data][product_data][name]`, title);
   });
 
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+  const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: params,
+    signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) {
-    throw new Error(`Stripe: ${res.status} ${await res.text()}`);
+  if (!response.ok) {
+    throw new Error(`Stripe: ${response.status} ${await response.text()}`);
   }
-  const session = (await res.json()) as { url?: string | null };
+  const session = (await response.json()) as { url?: string | null };
   if (!session.url) throw new Error("Stripe: URL de paiement absente de la réponse");
   return { reference, url: session.url, demo: false };
 }
@@ -137,7 +154,7 @@ async function cinetpaySession(
   const XOF_PER_EUR = 655.957;
   const amountXof = Math.max(5, Math.ceil((input.totalEur * XOF_PER_EUR) / 5) * 5);
 
-  const res = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
+  const response = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -157,11 +174,12 @@ async function cinetpaySession(
       notify_url: `${input.origin}/api/webhooks/cinetpay`,
       channels: "MOBILE_MONEY",
     }),
+    signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) {
-    throw new Error(`CinetPay: ${res.status} ${await res.text()}`);
+  if (!response.ok) {
+    throw new Error(`CinetPay: ${response.status} ${await response.text()}`);
   }
-  const payload = (await res.json()) as { data?: { payment_url?: string } };
+  const payload = (await response.json()) as { data?: { payment_url?: string } };
   if (!payload.data?.payment_url) {
     throw new Error("CinetPay: payment_url absent de la réponse");
   }
