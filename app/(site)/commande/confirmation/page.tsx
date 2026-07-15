@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCart } from "@/lib/cart";
-import { getOrder, type Order } from "@/lib/orders";
+import { getOrder, settleCheckout, type Order } from "@/lib/orders";
 import type { OrderStatus } from "@/lib/orders-server";
 import { formatPrice } from "@/lib/products";
 
@@ -138,8 +138,11 @@ function Confirmation() {
   }, [reference]);
 
   useEffect(() => {
-    if (settledStatuses.has(status as OrderStatus)) clear();
-  }, [status, clear]);
+    if (reference && settledStatuses.has(status as OrderStatus)) {
+      settleCheckout(reference);
+      clear(true);
+    }
+  }, [reference, status, clear]);
 
   const copy = statusCopy[status];
   const isSettled = settledStatuses.has(status as OrderStatus);
