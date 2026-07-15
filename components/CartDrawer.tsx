@@ -11,9 +11,9 @@ export default function CartDrawer() {
 
   useEffect(() => {
     fetch("/api/shop-config")
-      .then(async (res) => {
-        if (!res.ok) return;
-        const { config } = (await res.json()) as {
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { config } = (await response.json()) as {
           config: { freeShippingThresholdEur: number };
         };
         setThreshold(config.freeShippingThresholdEur);
@@ -22,7 +22,7 @@ export default function CartDrawer() {
   }, []);
 
   const remaining = Math.max(0, threshold - subtotalEur);
-  const progress = Math.min(100, (subtotalEur / threshold) * 100);
+  const progress = threshold <= 0 ? 100 : Math.min(100, (subtotalEur / threshold) * 100);
 
   return (
     <div
@@ -144,7 +144,7 @@ export default function CartDrawer() {
             Passer commande
           </Link>
           <p className="mt-3 text-center text-[11px] text-bone-300">
-            Paiement sécurisé — CB · Apple Pay · PayPal · Orange Money · MTN MoMo · Wave
+            Paiement sécurisé — CB · Apple Pay · Google Pay · Orange Money · MTN MoMo · Wave
           </p>
         </footer>
       </aside>
