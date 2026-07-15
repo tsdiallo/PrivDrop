@@ -10,6 +10,7 @@
 // du fournisseur (checkout.session.completed chez Stripe, notify_url chez
 // CinetPay), pas du retour navigateur.
 
+import { randomBytes } from "crypto";
 import { getSecret } from "./settings";
 
 export type PaymentMethod = "card" | "momo" | "paypal";
@@ -48,12 +49,24 @@ export interface CheckoutSession {
 
 function newReference(): string {
   const stamp = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `PD-${stamp}-${rand}`;
+  const entropy = randomBytes(6).toString("hex").toUpperCase();
+  return `PD-${stamp}-${entropy}`;
+}
+
+function demoSession(input: CheckoutInput, reference: string): CheckoutSession {
+  return {
+    reference,
+    url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}&demo=1`,
+    demo: true,
+  };
 }
 
 export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSession> {
   const reference = newReference();
+
+  // Une commande intégralement remisée ne doit pas être envoyée à un
+  // prestataire qui refuserait un montant nul.
+  if (input.totalEur <= 0) return demoSession(input, reference);
 
   // Clés lues dans le magasin de réglages (back office → Intégrations API),
   // avec repli sur les variables d'environnement.
@@ -70,11 +83,8 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
   }
 
   // Mode démo : aucun prestataire configuré pour ce moyen de paiement.
-  return {
-    reference,
-    url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}&demo=1`,
-    demo: true,
-  };
+  // PayPal reste volontairement dans ce mode tant que son connecteur n'est pas implémenté.
+  return demoSession(input, reference);
 }
 
 // --- Stripe Checkout (https://docs.stripe.com/api/checkout/sessions/create) ---
@@ -109,7 +119,8 @@ async function stripeSession(
   if (!res.ok) {
     throw new Error(`Stripe: ${res.status} ${await res.text()}`);
   }
-  const session = (await res.json()) as { url: string };
+  const session = (await res.json()) as { url?: string | null };
+  if (!session.url) throw new Error("Stripe: URL de paiement absente de la réponse");
   return { reference, url: session.url, demo: false };
 }
 
@@ -124,7 +135,7 @@ async function cinetpaySession(
   // CinetPay encaisse en XOF/XAF : conversion EUR → XOF à taux fixe ici,
   // à remplacer par la devise du marché une fois le multi-devises en place.
   const XOF_PER_EUR = 655.957;
-  const amountXof = Math.ceil((input.totalEur * XOF_PER_EUR) / 5) * 5; // multiple de 5 exigé
+  const amountXof = Math.max(5, Math.ceil((input.totalEur * XOF_PER_EUR) / 5) * 5);
 
   const res = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
     method: "POST",
