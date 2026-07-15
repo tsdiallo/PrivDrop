@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { hasPendingCheckout } from "./orders";
 import { effectivePrice, type Product, type ProductVariantData } from "./products";
 
 // Panier côté client, persisté en localStorage (ids + quantités seulement).
@@ -39,7 +40,7 @@ interface CartContextValue {
   add: (productId: string, variantId?: string | null) => void;
   setQty: (productId: string, variantId: string | null, qty: number) => void;
   remove: (productId: string, variantId: string | null) => void;
-  clear: () => void;
+  clear: (force?: boolean) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -177,7 +178,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     (productId: string, variantId: string | null) => setQty(productId, variantId, 0),
     [setQty],
   );
-  const clear = useCallback(() => setStored([]), []);
+  const clear = useCallback((force = false) => {
+    // Le checkout historique appelle clear() avant la redirection Stripe/CinetPay.
+    // On ignore cet appel tant que la page de confirmation n'a pas validé le statut.
+    if (!force && hasPendingCheckout()) return;
+    setStored([]);
+  }, []);
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
 
