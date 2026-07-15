@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { hasPendingCheckout } from "./orders";
@@ -95,28 +94,32 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [stored, setStored] = useState<StoredLine[]>([]);
   const [productMap, setProductMap] = useState<Record<string, Product>>({});
   const [isOpen, setIsOpen] = useState(false);
-  const hydrated = useRef(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    let initial: StoredLine[] = [];
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      // Hydratation depuis localStorage après montage : un initialiseur
-      // paresseux provoquerait un mismatch SSR (window absent au prerender).
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (raw) setStored(parseStoredCart(raw));
-    } finally {
-      hydrated.current = true;
+      initial = raw ? parseStoredCart(raw) : [];
+    } catch {
+      /* stockage indisponible : panier en mémoire seulement */
     }
+    // Hydratation après montage pour éviter un mismatch SSR. Le flag séparé
+    // empêche l'effet de persistance initial d'écraser le panier avec [].
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStored(initial);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (!hydrated.current) return;
+    if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
     } catch {
       /* stockage indisponible : panier en mémoire seulement */
     }
-  }, [stored]);
+  }, [stored, hydrated]);
 
   // Recharge les données produit manquantes pour les lignes stockées.
   useEffect(() => {
