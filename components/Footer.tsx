@@ -1,7 +1,7 @@
 const reassurance = [
   { title: "Livraison suivie", detail: "Numéro de tracking sur chaque commande" },
   { title: "Retours 30 jours", detail: "Satisfait ou remboursé, sans discussion" },
-  { title: "Paiement sécurisé", detail: "CB, Apple Pay, PayPal & mobile money" },
+  { title: "Paiement sécurisé", detail: "CB, Apple Pay, Google Pay & mobile money" },
 ];
 
 const links: Record<string, { label: string; href: string }[]> = {
@@ -23,7 +23,15 @@ const links: Record<string, { label: string; href: string }[]> = {
   ],
 };
 
-const payments = ["Visa", "Mastercard", "Apple Pay", "PayPal", "Orange Money", "MTN MoMo", "Wave"];
+const payments = [
+  "Visa",
+  "Mastercard",
+  "Apple Pay",
+  "Google Pay",
+  "Orange Money",
+  "MTN MoMo",
+  "Wave",
+];
 
 export default function Footer() {
   return (
@@ -70,12 +78,12 @@ export default function Footer() {
             originales — aucune contrefaçon.
           </p>
           <ul className="flex flex-wrap justify-center gap-2">
-            {payments.map((p) => (
+            {payments.map((payment) => (
               <li
-                key={p}
+                key={payment}
                 className="rounded border border-ink-700 px-2 py-1 text-[11px] text-bone-300"
               >
-                {p}
+                {payment}
               </li>
             ))}
           </ul>
