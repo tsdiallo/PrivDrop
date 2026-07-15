@@ -6,7 +6,7 @@ import { getSessionUser } from "@/lib/users-server";
 const schema = z
   .object({
     reference: z.string().trim().min(8).max(100),
-    email: z.string().trim().email().max(254),
+    email: z.string().trim().email().max(254).optional(),
   })
   .strict();
 
@@ -33,10 +33,11 @@ export async function POST(request: NextRequest) {
   }
 
   const user = await getSessionUser(request);
-  const requestedEmail = parsed.data.email.toLowerCase();
+  const requestedEmail = parsed.data.email?.toLowerCase();
   const ownsOrder =
-    (user !== undefined && (order.userId === user.id || order.customer.email.toLowerCase() === user.email)) ||
-    order.customer.email.toLowerCase() === requestedEmail;
+    (user !== undefined &&
+      (order.userId === user.id || order.customer.email.toLowerCase() === user.email)) ||
+    (requestedEmail !== undefined && order.customer.email.toLowerCase() === requestedEmail);
 
   if (!ownsOrder) {
     // Même réponse que pour une référence absente : pas d'oracle sur les commandes.
