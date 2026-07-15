@@ -56,6 +56,11 @@ export interface ReturnRequestData {
   createdAt: string;
 }
 
+const orderInclude = {
+  items: true,
+  returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 },
+};
+
 function mapOrder(
   row: OrderRow & { items: OrderItemRow[]; returnRequests?: ReturnRow[] },
 ): ServerOrder {
@@ -76,13 +81,13 @@ function mapOrder(
       country: row.custCountry,
       phone: row.custPhone,
     },
-    lines: row.items.map((i) => ({
-      productId: i.productId,
-      variantId: i.variantId,
-      title: i.title,
-      variantTitle: i.variantTitle,
-      qty: i.qty,
-      priceEur: i.priceEur,
+    lines: row.items.map((item) => ({
+      productId: item.productId,
+      variantId: item.variantId,
+      title: item.title,
+      variantTitle: item.variantTitle,
+      qty: item.qty,
+      priceEur: item.priceEur,
     })),
     subtotalEur: row.subtotalEur,
     shippingEur: row.shippingEur,
@@ -105,14 +110,14 @@ function mapOrder(
 
 export async function listOrders(): Promise<ServerOrder[]> {
   const rows = await db.order.findMany({
-    include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } },
+    include: orderInclude,
     orderBy: { createdAt: "desc" },
   });
   return rows.map(mapOrder);
 }
 
 export async function getOrderByReference(reference: string): Promise<ServerOrder | undefined> {
-  const row = await db.order.findUnique({ where: { reference }, include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } } });
+  const row = await db.order.findUnique({ where: { reference }, include: orderInclude });
   return row ? mapOrder(row) : undefined;
 }
 
@@ -149,17 +154,17 @@ export async function createOrder(input: {
       couponCode: input.couponCode ?? null,
       discountEur: input.discountEur ?? 0,
       items: {
-        create: input.lines.map((l) => ({
-          productId: l.productId,
-          variantId: "variantId" in l ? l.variantId : null,
-          title: l.title,
-          variantTitle: "variantTitle" in l ? l.variantTitle : null,
-          qty: l.qty,
-          priceEur: l.priceEur,
+        create: input.lines.map((line) => ({
+          productId: line.productId,
+          variantId: "variantId" in line ? line.variantId : null,
+          title: line.title,
+          variantTitle: "variantTitle" in line ? line.variantTitle : null,
+          qty: line.qty,
+          priceEur: line.priceEur,
         })),
       },
     },
-    include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } },
+    include: orderInclude,
   });
   return mapOrder(row);
 }
@@ -173,9 +178,42 @@ export async function updateOrder(
   const row = await db.order.update({
     where: { reference },
     data: patch,
-    include: { items: true, returnRequests: { orderBy: { createdAt: "desc" as const }, take: 1 } },
+    include: orderInclude,
   });
   return mapOrder(row);
+}
+
+/**
+ * Transition atomique pending → paid. Une relivraison ou deux webhooks
+ * concurrents ne consomment le coupon et n'envoient l'e-mail qu'une fois.
+ */
+export async function markOrderPaid(reference: string): Promise<ServerOrder | undefined> {
+  return db.$transaction(async (tx) => {
+    const transition = await tx.order.updateMany({
+      where: { reference, status: "pending" },
+      data: { status: "paid" },
+    });
+    if (transition.count !== 1) return undefined;
+
+    const row = await tx.order.findUnique({ where: { reference }, include: orderInclude });
+    if (!row) return undefined;
+    if (row.couponCode) {
+      await tx.coupon.updateMany({
+        where: { code: row.couponCode },
+        data: { usedCount: { increment: 1 } },
+      });
+    }
+    return mapOrder(row);
+  });
+}
+
+/** Transition atomique pending → cancelled, sans écraser un paiement confirmé. */
+export async function cancelPendingOrder(reference: string): Promise<boolean> {
+  const transition = await db.order.updateMany({
+    where: { reference, status: "pending" },
+    data: { status: "cancelled" },
+  });
+  return transition.count === 1;
 }
 
 // --- Retours ---
