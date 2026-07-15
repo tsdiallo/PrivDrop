@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, "agent/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      DATABASE_URL: file:../data/privdrop.db
+      # prisma/prepare-deploy.mjs crée ce fichier avant `next build`.
+      DATABASE_URL: file:./seed.db
       NODE_ENV: test
     steps:
       - name: Checkout
