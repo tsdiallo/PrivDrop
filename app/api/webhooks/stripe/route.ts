@@ -1,28 +1,47 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderByReference, updateOrder } from "@/lib/orders-server";
+import { cancelPendingOrder, markOrderPaid } from "@/lib/orders-server";
 import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSecret } from "@/lib/settings";
 
 // Webhook Stripe : source de vérité de l'encaissement CB / wallets.
 // Configurer l'endpoint dans dashboard.stripe.com → Webhooks avec
-// l'événement checkout.session.completed, puis coller le secret whsec_…
-// dans Back office → Intégrations API.
+// checkout.session.completed et checkout.session.expired.
+
+const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
 function verifySignature(payload: string, header: string, secret: string): boolean {
-  const parts = new Map(
-    header.split(",").map((p) => p.split("=", 2) as [string, string]),
-  );
-  const timestamp = parts.get("t");
-  const signature = parts.get("v1");
-  if (!timestamp || !signature) return false;
+  let timestamp: string | undefined;
+  const signatures: string[] = [];
+
+  for (const part of header.split(",")) {
+    const separator = part.indexOf("=");
+    if (separator < 1) continue;
+    const key = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (key === "t") timestamp = value;
+    if (key === "v1") signatures.push(value);
+  }
+  if (!timestamp || signatures.length === 0) return false;
+
+  const timestampSeconds = Number(timestamp);
+  if (
+    !Number.isFinite(timestampSeconds) ||
+    Math.abs(Date.now() / 1000 - timestampSeconds) > SIGNATURE_TOLERANCE_SECONDS
+  ) {
+    return false;
+  }
 
   const expected = createHmac("sha256", secret)
     .update(`${timestamp}.${payload}`)
     .digest("hex");
-  const a = Buffer.from(expected, "hex");
-  const b = Buffer.from(signature, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+  const expectedBuffer = Buffer.from(expected, "hex");
+
+  return signatures.some((signature) => {
+    if (!/^[a-f\d]{64}$/i.test(signature)) return false;
+    const candidate = Buffer.from(signature, "hex");
+    return candidate.length === expectedBuffer.length && timingSafeEqual(candidate, expectedBuffer);
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -40,23 +59,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Signature invalide" }, { status: 400 });
   }
 
-  const event = JSON.parse(payload) as {
-    type: string;
-    data: { object: { client_reference_id?: string | null } };
+  let event: {
+    type?: string;
+    data?: { object?: { client_reference_id?: string | null } };
   };
+  try {
+    event = JSON.parse(payload) as typeof event;
+  } catch {
+    return NextResponse.json({ error: "Événement JSON invalide" }, { status: 400 });
+  }
 
-  // Un webhook (relivrable, potentiellement en retard) ne touche qu'aux
-  // commandes encore en attente : jamais de rétrogradation d'une commande
-  // déjà expédiée ou livrée.
-  const reference = event.data.object.client_reference_id;
-  const order = reference ? await getOrderByReference(reference) : undefined;
-  if (order?.status === "pending") {
-    if (event.type === "checkout.session.completed") {
-      const paid = await updateOrder(order.reference, { status: "paid" });
-      if (paid) void sendOrderPaidEmail(paid).catch(() => undefined);
-    } else if (event.type === "checkout.session.expired") {
-      await updateOrder(order.reference, { status: "cancelled" });
-    }
+  const reference = event.data?.object?.client_reference_id;
+  if (!reference) return NextResponse.json({ received: true });
+
+  if (event.type === "checkout.session.completed") {
+    const paid = await markOrderPaid(reference);
+    if (paid) void sendOrderPaidEmail(paid).catch(() => undefined);
+  } else if (event.type === "checkout.session.expired") {
+    await cancelPendingOrder(reference);
   }
 
   return NextResponse.json({ received: true });
