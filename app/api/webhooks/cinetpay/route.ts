@@ -42,7 +42,6 @@ export async function POST(request: NextRequest) {
 
   let check: {
     code?: string;
-    api_response_id?: string;
     data?: {
       status?: string;
       amount?: string | number;
@@ -78,6 +77,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: result.reason }, { status: 400 });
     }
     if (result.kind === "paid" && result.shouldSendEmail) {
+      await sendOrderPaidEmail(result.order);
+    } else if (result.kind === "duplicate" && result.order?.status === "paid") {
       await sendOrderPaidEmail(result.order);
     }
   } else if (status === "REFUSED") {
