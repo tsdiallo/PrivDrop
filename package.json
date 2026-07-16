@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run build",
     "db:migrate": "prisma migrate deploy",
-    "db:seed:preview": "node prisma/seed/preview.mjs",
+    "db:seed:preview": "node prisma/seed/preview.mjs && node prisma/seed/normalize-preview.mjs",
     "db:seed:production": "node prisma/seed/production.mjs",
+    "test:preview-data": "node scripts/verify-preview-data.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
