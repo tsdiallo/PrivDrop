@@ -2,6 +2,7 @@
 
 import { db } from "./db";
 import { logAudit } from "./audit";
+import { centsToEur, eurToCents } from "./money";
 
 export interface SupplierData {
   id: string;
@@ -38,17 +39,17 @@ export async function listSuppliers(): Promise<SupplierData[]> {
     include: { _count: { select: { links: true } } },
     orderBy: { createdAt: "asc" },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    type: r.type,
-    website: r.website,
-    contact: r.contact,
-    leadTimeDays: r.leadTimeDays,
-    reliability: r.reliability,
-    active: r.active,
-    notes: r.notes,
-    linkCount: r._count.links,
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    website: row.website,
+    contact: row.contact,
+    leadTimeDays: row.leadTimeDays,
+    reliability: row.reliability,
+    active: row.active,
+    notes: row.notes,
+    linkCount: row._count.links,
   }));
 }
 
@@ -83,16 +84,14 @@ export async function updateSupplier(
   return { ...input, id, linkCount: count };
 }
 
-// --- Liens produit ↔ fournisseur ---
-
 function mapLink(row: {
   id: string;
   supplierId: string;
   supplier: { name: string };
   url: string;
   supplierSku: string;
-  costEur: number;
-  shippingCostEur: number;
+  costCents: number;
+  shippingCostCents: number;
   leadTimeDays: number | null;
   moq: number;
   variantMapping: string;
@@ -103,7 +102,7 @@ function mapLink(row: {
   try {
     mapping = JSON.parse(row.variantMapping) as Record<string, string>;
   } catch {
-    /* mapping illisible → vide */
+    mapping = {};
   }
   return {
     id: row.id,
@@ -111,8 +110,8 @@ function mapLink(row: {
     supplierName: row.supplier.name,
     url: row.url,
     supplierSku: row.supplierSku,
-    costEur: row.costEur,
-    shippingCostEur: row.shippingCostEur,
+    costEur: centsToEur(row.costCents),
+    shippingCostEur: centsToEur(row.shippingCostCents),
     leadTimeDays: row.leadTimeDays,
     moq: row.moq,
     variantMapping: mapping,
@@ -150,8 +149,8 @@ export async function upsertProductLink(
   const data = {
     url: input.url,
     supplierSku: input.supplierSku,
-    costEur: input.costEur,
-    shippingCostEur: input.shippingCostEur,
+    costCents: eurToCents(input.costEur),
+    shippingCostCents: eurToCents(input.shippingCostEur),
     leadTimeDays: input.leadTimeDays,
     moq: input.moq,
     variantMapping: JSON.stringify(input.variantMapping),
@@ -202,11 +201,12 @@ export async function deleteProductLink(
   return listProductLinks(productId);
 }
 
-/** Coût total (produit + port) du lien fournisseur principal, sinon null. */
 export async function primaryCostByProduct(): Promise<Map<string, number>> {
   const rows = await db.supplierProductLink.findMany({
     where: { isPrimary: true },
-    select: { productId: true, costEur: true, shippingCostEur: true },
+    select: { productId: true, costCents: true, shippingCostCents: true },
   });
-  return new Map(rows.map((r) => [r.productId, r.costEur + r.shippingCostEur]));
+  return new Map(
+    rows.map((row) => [row.productId, centsToEur(row.costCents + row.shippingCostCents)]),
+  );
 }
