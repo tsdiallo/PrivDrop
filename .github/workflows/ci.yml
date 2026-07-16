@@ -3,11 +3,13 @@ name: CI
 on:
   push:
     branches: [main, "agent/**"]
+    paths-ignore:
+      - ".ci/**"
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -36,6 +38,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+
+      - name: Initialize diagnostics
+        run: |
+          mkdir -p .ci
+          printf 'PrivDrop CI — %s\nCommit: %s\n\n' "$(date -u +%FT%TZ)" "$GITHUB_SHA" > .ci/latest.log
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -44,22 +53,30 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee -a .ci/latest.log
 
       - name: Validate and generate Prisma
         run: |
-          npx prisma validate --schema prisma/schema.prisma
-          npx prisma generate --schema prisma/schema.prisma
+          set -o pipefail
+          npx prisma validate --schema prisma/schema.prisma 2>&1 | tee -a .ci/latest.log
+          npx prisma generate --schema prisma/schema.prisma 2>&1 | tee -a .ci/latest.log
 
       - name: Apply schema to CI PostgreSQL
-        run: npx prisma db push --skip-generate
+        run: |
+          set -o pipefail
+          npx prisma db push --skip-generate 2>&1 | tee -a .ci/latest.log
 
       - name: Seed realistic Preview data
-        run: npm run db:seed:preview
+        run: |
+          set -o pipefail
+          npm run db:seed:preview 2>&1 | tee -a .ci/latest.log
 
       - name: Verify seed cardinalities
         run: |
-          node --input-type=module <<'NODE'
+          set -o pipefail
+          node --input-type=module <<'NODE' 2>&1 | tee -a .ci/latest.log
           import { PrismaClient } from '@prisma/client';
           const db = new PrismaClient();
           const counts = {
@@ -78,12 +95,30 @@ jobs:
           NODE
 
       - name: Lint
-        run: npm run lint
+        run: |
+          set -o pipefail
+          npm run lint 2>&1 | tee -a .ci/latest.log
 
       - name: Typecheck
-        run: npm run typecheck
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee -a .ci/latest.log
 
       - name: Production build
         env:
           NODE_ENV: production
-        run: npm run build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee -a .ci/latest.log
+
+      - name: Record result
+        if: always() && github.event_name == 'push'
+        run: |
+          printf '\nWorkflow result: %s\n' "${{ job.status }}" >> .ci/latest.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/latest.log
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: record PostgreSQL validation result [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
