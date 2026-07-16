@@ -75,18 +75,21 @@ export async function POST(request: NextRequest) {
   }
 
   if (event.type === "checkout.session.completed") {
+    const amount = session.amount_total;
+    const currency = session.currency;
     if (
       session.payment_status !== "paid" ||
-      !Number.isSafeInteger(session.amount_total) ||
-      !session.currency
+      typeof amount !== "number" ||
+      !Number.isSafeInteger(amount) ||
+      !currency
     ) {
       return NextResponse.json({ received: true, ignored: true });
     }
     const result = await confirmOrderPayment(reference, {
       provider: "stripe",
       externalEventId: event.id,
-      amount: session.amount_total,
-      currency: session.currency.toUpperCase(),
+      amount,
+      currency: currency.toUpperCase(),
       providerSessionId: session.id,
       providerTransactionId: session.payment_intent ?? null,
     });
@@ -98,6 +101,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: result.reason }, { status: 400 });
     }
     if (result.kind === "paid" && result.shouldSendEmail) {
+      await sendOrderPaidEmail(result.order);
+    } else if (result.kind === "duplicate" && result.order?.status === "paid") {
       await sendOrderPaidEmail(result.order);
     }
   } else if (event.type === "checkout.session.expired") {
