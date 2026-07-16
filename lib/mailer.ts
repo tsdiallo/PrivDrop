@@ -1,8 +1,3 @@
-// Envoi d'e-mails transactionnels via l'API Resend (https://resend.com) —
-// clé RESEND_API_KEY + expéditeur EMAIL_FROM dans Intégrations API.
-// Sans configuration, l'envoi est ignoré et journalisé : un e-mail manquant
-// ne doit jamais faire échouer une commande.
-
 import { getSecret } from "./settings";
 
 export interface MailResult {
@@ -20,26 +15,36 @@ export async function sendEmail(input: {
     getSecret("EMAIL_FROM"),
   ]);
   if (!apiKey || !from) {
-    console.log(`mailer: non configuré, e-mail « ${input.subject} » → ${input.to} ignoré`);
+    console.warn(`mailer: non configuré, e-mail « ${input.subject} » non envoyé`);
     return { sent: false, reason: "RESEND_API_KEY / EMAIL_FROM non configurés" };
   }
+
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html }),
+      body: JSON.stringify({
+        from,
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+      }),
+      signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) {
-      const detail = await res.text();
-      console.error(`mailer: Resend ${res.status} — ${detail.slice(0, 300)}`);
-      return { sent: false, reason: `Resend ${res.status}` };
+    if (!response.ok) {
+      const detail = await response.text();
+      console.error(`mailer: Resend ${response.status} — ${detail.slice(0, 300)}`);
+      return { sent: false, reason: `Resend ${response.status}` };
     }
     return { sent: true };
-  } catch (err) {
-    console.error("mailer:", err);
-    return { sent: false, reason: "Réseau indisponible" };
+  } catch (error) {
+    console.error("mailer:", error);
+    return {
+      sent: false,
+      reason: error instanceof Error ? error.message.slice(0, 300) : "Réseau indisponible",
+    };
   }
 }
