@@ -1,19 +1,14 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { cancelPendingOrder, markOrderPaid } from "@/lib/orders-server";
+import { cancelPendingOrder, confirmOrderPayment } from "@/lib/orders-server";
 import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSecret } from "@/lib/settings";
 
-// Webhook Stripe : source de vérité de l'encaissement CB / wallets.
-// Configurer l'endpoint dans dashboard.stripe.com → Webhooks avec
-// checkout.session.completed et checkout.session.expired.
-
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
-function verifySignature(payload: string, header: string, secret: string): boolean {
+export function verifyStripeSignature(payload: string, header: string, secret: string): boolean {
   let timestamp: string | undefined;
   const signatures: string[] = [];
-
   for (const part of header.split(",")) {
     const separator = part.indexOf("=");
     if (separator < 1) continue;
@@ -23,7 +18,6 @@ function verifySignature(payload: string, header: string, secret: string): boole
     if (key === "v1") signatures.push(value);
   }
   if (!timestamp || signatures.length === 0) return false;
-
   const timestampSeconds = Number(timestamp);
   if (
     !Number.isFinite(timestampSeconds) ||
@@ -31,12 +25,10 @@ function verifySignature(payload: string, header: string, secret: string): boole
   ) {
     return false;
   }
-
   const expected = createHmac("sha256", secret)
     .update(`${timestamp}.${payload}`)
     .digest("hex");
   const expectedBuffer = Buffer.from(expected, "hex");
-
   return signatures.some((signature) => {
     if (!/^[a-f\d]{64}$/i.test(signature)) return false;
     const candidate = Buffer.from(signature, "hex");
@@ -44,37 +36,70 @@ function verifySignature(payload: string, header: string, secret: string): boole
   });
 }
 
+type StripeSession = {
+  id?: string;
+  client_reference_id?: string | null;
+  payment_status?: string;
+  amount_total?: number | null;
+  currency?: string | null;
+  payment_intent?: string | null;
+};
+
+type StripeEvent = {
+  id?: string;
+  type?: string;
+  data?: { object?: StripeSession };
+};
+
 export async function POST(request: NextRequest) {
   const secret = await getSecret("STRIPE_WEBHOOK_SECRET");
   if (!secret) {
-    return NextResponse.json(
-      { error: "STRIPE_WEBHOOK_SECRET non configuré (Back office → Intégrations API)" },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: "STRIPE_WEBHOOK_SECRET non configuré" }, { status: 503 });
   }
-
   const payload = await request.text();
   const signatureHeader = request.headers.get("stripe-signature") ?? "";
-  if (!verifySignature(payload, signatureHeader, secret)) {
+  if (!verifyStripeSignature(payload, signatureHeader, secret)) {
     return NextResponse.json({ error: "Signature invalide" }, { status: 400 });
   }
 
-  let event: {
-    type?: string;
-    data?: { object?: { client_reference_id?: string | null } };
-  };
+  let event: StripeEvent;
   try {
-    event = JSON.parse(payload) as typeof event;
+    event = JSON.parse(payload) as StripeEvent;
   } catch {
     return NextResponse.json({ error: "Événement JSON invalide" }, { status: 400 });
   }
-
-  const reference = event.data?.object?.client_reference_id;
-  if (!reference) return NextResponse.json({ received: true });
+  const session = event.data?.object;
+  const reference = session?.client_reference_id;
+  if (!event.id || !reference || !session?.id) {
+    return NextResponse.json({ error: "Événement Stripe incomplet" }, { status: 400 });
+  }
 
   if (event.type === "checkout.session.completed") {
-    const paid = await markOrderPaid(reference);
-    if (paid) void sendOrderPaidEmail(paid).catch(() => undefined);
+    if (
+      session.payment_status !== "paid" ||
+      !Number.isSafeInteger(session.amount_total) ||
+      !session.currency
+    ) {
+      return NextResponse.json({ received: true, ignored: true });
+    }
+    const result = await confirmOrderPayment(reference, {
+      provider: "stripe",
+      externalEventId: event.id,
+      amount: session.amount_total,
+      currency: session.currency.toUpperCase(),
+      providerSessionId: session.id,
+      providerTransactionId: session.payment_intent ?? null,
+    });
+    if (result.kind === "missing") {
+      return NextResponse.json({ error: "Commande temporairement introuvable" }, { status: 503 });
+    }
+    if (result.kind === "mismatch") {
+      console.error("Stripe payment mismatch", { reference, reason: result.reason });
+      return NextResponse.json({ error: result.reason }, { status: 400 });
+    }
+    if (result.kind === "paid" && result.shouldSendEmail) {
+      await sendOrderPaidEmail(result.order);
+    }
   } else if (event.type === "checkout.session.expired") {
     await cancelPendingOrder(reference);
   }
