@@ -1,5 +1,5 @@
-PrivDrop CI — 2026-07-16T22:43:35Z
-Commit: c22e40340cdce4982a84dffdf4cb92dba7ffc8f6
+PrivDrop CI — 2026-07-16T22:52:43Z
+Commit: 7cada5b0e63e7fbf8f3e700a56be5511cc958de0
 
 
 > privdrop-storefront@0.1.0 postinstall
@@ -17,14 +17,14 @@ Prisma schema loaded from prisma/schema.prisma
 │    npm i @prisma/client@latest                          │
 └─────────────────────────────────────────────────────────┘
 
-✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 289ms
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 491ms
 
 Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
-Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+Tip: Want to turn off tips and other hints? https://pris.ly/tip-4-nohints
 
 
-added 402 packages, and audited 403 packages in 20s
+added 402 packages, and audited 403 packages in 18s
 
 154 packages are looking for funding
   run `npm fund` for details
@@ -39,7 +39,7 @@ Prisma schema loaded from prisma/schema.prisma
 The schema at prisma/schema.prisma is valid 🚀
 Prisma schema loaded from prisma/schema.prisma
 
-✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 315ms
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 937ms
 
 Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -48,14 +48,26 @@ Tip: Need your database queries to be 1000x faster? Accelerate offers you that a
 Prisma schema loaded from prisma/schema.prisma
 Datasource "db": PostgreSQL database "privdrop", schema "public" at "localhost:5432"
 
-🚀  Your database is now in sync with your Prisma schema. Done in 298ms
+🚀  Your database is now in sync with your Prisma schema. Done in 2.07s
 
 
 > privdrop-storefront@0.1.0 db:seed:preview
-> node prisma/seed/preview.mjs
+> node prisma/seed/preview.mjs && node prisma/seed/normalize-preview.mjs
 
 Seed Preview terminé { categories: 10, products: 100, users: 50, orders: 200, returns: 20 }
-{ categories: 10, products: 100, users: 50, orders: 200, returns: 20 }
+
+> privdrop-storefront@0.1.0 test:preview-data
+> node scripts/verify-preview-data.mjs
+
+Preview data invariants verified {
+  categories: 10,
+  products: 100,
+  users: 50,
+  orders: 200,
+  returns: 20,
+  suppliers: 3,
+  links: 100
+}
 
 > privdrop-storefront@0.1.0 lint
 > eslint
@@ -74,10 +86,113 @@ Seed Preview terminé { categories: 10, products: 100, users: 50, orders: 200, r
 > privdrop-storefront@0.1.0 typecheck
 > tsc --noEmit
 
-app/api/admin/customers/route.ts(24,46): error TS2353: Object literal may only specify known properties, and 'totalEur' does not exist in type 'OrderSelect<DefaultArgs>'.
-app/api/admin/customers/route.ts(31,51): error TS2339: Property 'totalEur' does not exist on type '{ id: string; status: OrderStatus; createdAt: Date; updatedAt: Date; userId: string | null; discountCents: number; demo: boolean; method: PaymentMethod; ... 16 more ...; cancelledAt: Date | null; }'.
-app/api/admin/orders/route.ts(62,5): error TS2353: Object literal may only specify known properties, and 'actor' does not exist in type '{ action: "status" | "update" | "create" | "archive" | "settings" | "import"; entity: "link" | "product" | "order" | "supplier" | "settings"; entityId: string; summary: string; before?: unknown; after?: unknown; }'.
-app/api/webhooks/stripe/route.ts(88,7): error TS2322: Type 'number | null | undefined' is not assignable to type 'number'.
-  Type 'undefined' is not assignable to type 'number'.
 
-Workflow result: failure
+> privdrop-storefront@0.1.0 build
+> prisma generate && next build
+
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 547ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+▲ Next.js 16.2.10 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 7.0s
+  Running TypeScript ...
+  Finished TypeScript in 6.8s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/66) ...
+  Generating static pages using 1 worker (16/66) 
+  Generating static pages using 1 worker (32/66) 
+  Generating static pages using 1 worker (49/66) 
+✓ Generating static pages using 1 worker (66/66) in 662ms
+  Finalizing page optimization ...
+
+Route (app)                            Revalidate  Expire
+┌ ○ /                                          1m      1y
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/activite
+├ ○ /admin/clients
+├ ○ /admin/commandes
+├ ○ /admin/contenu
+├ ○ /admin/equipe
+├ ○ /admin/fournisseurs
+├ ○ /admin/import
+├ ○ /admin/integrations
+├ ○ /admin/login
+├ ○ /admin/parametres
+├ ○ /admin/produits
+├ ƒ /admin/produits/[id]
+├ ○ /admin/promotions
+├ ƒ /api/account/addresses
+├ ƒ /api/account/orders
+├ ƒ /api/account/profile
+├ ƒ /api/account/returns
+├ ƒ /api/account/wishlist
+├ ƒ /api/admin/admins
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/cms
+├ ƒ /api/admin/coupons
+├ ƒ /api/admin/customers
+├ ƒ /api/admin/import
+├ ƒ /api/admin/import/auto
+├ ƒ /api/admin/import/fetch
+├ ƒ /api/admin/login
+├ ƒ /api/admin/orders
+├ ƒ /api/admin/products
+├ ƒ /api/admin/products/[id]
+├ ƒ /api/admin/products/[id]/sourcing
+├ ƒ /api/admin/returns
+├ ƒ /api/admin/settings
+├ ƒ /api/admin/shop-config
+├ ƒ /api/admin/suppliers
+├ ƒ /api/admin/sync
+├ ƒ /api/auth/login
+├ ƒ /api/auth/me
+├ ƒ /api/auth/register
+├ ƒ /api/checkout
+├ ƒ /api/coupons/validate
+├ ƒ /api/cron/sync-suppliers
+├ ƒ /api/orders/status
+├ ƒ /api/products
+├ ƒ /api/reviews
+├ ƒ /api/shop-config
+├ ƒ /api/webhooks/cinetpay
+├ ƒ /api/webhooks/stripe
+├ ○ /commande
+├ ○ /commande/confirmation
+├ ○ /compte
+├ ○ /compte/adresses
+├ ○ /compte/commandes
+├ ƒ /compte/commandes/[ref]
+├ ○ /compte/connexion
+├ ○ /compte/favoris
+├ ○ /compte/parametres
+├ ● /infos/[page]                              1m      1y
+│ ├ /infos/cgv                                 1m      1y
+│ ├ /infos/livraison-retours                   1m      1y
+│ ├ /infos/mentions-legales                    1m      1y
+│ └ [+2 more paths]
+├ ƒ /produits
+├ ƒ /produits/[slug]
+├ ○ /robots.txt
+└ ○ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+
+
+Workflow result: success
