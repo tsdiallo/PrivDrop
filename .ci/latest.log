@@ -1,0 +1,83 @@
+PrivDrop CI — 2026-07-16T22:43:35Z
+Commit: c22e40340cdce4982a84dffdf4cb92dba7ffc8f6
+
+
+> privdrop-storefront@0.1.0 postinstall
+> prisma generate
+
+Prisma schema loaded from prisma/schema.prisma
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 7.8.0                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 289ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+
+added 402 packages, and audited 403 packages in 20s
+
+154 packages are looking for funding
+  run `npm fund` for details
+
+2 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+Prisma schema loaded from prisma/schema.prisma
+The schema at prisma/schema.prisma is valid 🚀
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 315ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "privdrop", schema "public" at "localhost:5432"
+
+🚀  Your database is now in sync with your Prisma schema. Done in 298ms
+
+
+> privdrop-storefront@0.1.0 db:seed:preview
+> node prisma/seed/preview.mjs
+
+Seed Preview terminé { categories: 10, products: 100, users: 50, orders: 200, returns: 20 }
+{ categories: 10, products: 100, users: 50, orders: 200, returns: 20 }
+
+> privdrop-storefront@0.1.0 lint
+> eslint
+
+
+/home/runner/work/PrivDrop/PrivDrop/app/(site)/commande/confirmation/page.tsx
+  97:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+/home/runner/work/PrivDrop/PrivDrop/lib/cart.tsx
+  111:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+✖ 2 problems (0 errors, 2 warnings)
+  0 errors and 2 warnings potentially fixable with the `--fix` option.
+
+
+> privdrop-storefront@0.1.0 typecheck
+> tsc --noEmit
+
+app/api/admin/customers/route.ts(24,46): error TS2353: Object literal may only specify known properties, and 'totalEur' does not exist in type 'OrderSelect<DefaultArgs>'.
+app/api/admin/customers/route.ts(31,51): error TS2339: Property 'totalEur' does not exist on type '{ id: string; status: OrderStatus; createdAt: Date; updatedAt: Date; userId: string | null; discountCents: number; demo: boolean; method: PaymentMethod; ... 16 more ...; cancelledAt: Date | null; }'.
+app/api/admin/orders/route.ts(62,5): error TS2353: Object literal may only specify known properties, and 'actor' does not exist in type '{ action: "status" | "update" | "create" | "archive" | "settings" | "import"; entity: "link" | "product" | "order" | "supplier" | "settings"; entityId: string; summary: string; before?: unknown; after?: unknown; }'.
+app/api/webhooks/stripe/route.ts(88,7): error TS2322: Type 'number | null | undefined' is not assignable to type 'number'.
+  Type 'undefined' is not assignable to type 'number'.
+
+Workflow result: failure
