@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cancelPendingOrder, markOrderPaid } from "@/lib/orders-server";
+import { cancelPendingOrder, confirmOrderPayment } from "@/lib/orders-server";
 import { sendOrderPaidEmail } from "@/lib/emails";
 import { getSecret } from "@/lib/settings";
-
-// Webhook CinetPay (notify_url) : à la notification, on ne fait JAMAIS
-// confiance au corps reçu — on revérifie le statut de la transaction
-// auprès de l'API CinetPay avant de marquer la commande payée.
 
 export async function POST(request: NextRequest) {
   const [apiKey, siteId] = await Promise.all([
@@ -13,28 +9,24 @@ export async function POST(request: NextRequest) {
     getSecret("CINETPAY_SITE_ID"),
   ]);
   if (!apiKey || !siteId) {
-    return NextResponse.json(
-      { error: "Clés CinetPay non configurées (Back office → Intégrations API)" },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: "Clés CinetPay non configurées" }, { status: 503 });
   }
 
-  // CinetPay notifie en x-www-form-urlencoded (cpm_trans_id = notre référence).
   let reference: string | null = null;
   try {
     const form = await request.formData();
-    const value = form.get("cpm_trans_id");
-    reference = typeof value === "string" ? value : null;
+    const value = form.get("cpm_trans_id") ?? form.get("transaction_id");
+    reference = typeof value === "string" ? value.trim() : null;
   } catch {
-    /* corps illisible → 400 plus bas */
+    reference = null;
   }
   if (!reference) {
     return NextResponse.json({ error: "Transaction inconnue" }, { status: 400 });
   }
 
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch("https://api-checkout.cinetpay.com/v2/payment/check", {
+    response = await fetch("https://api-checkout.cinetpay.com/v2/payment/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ apikey: apiKey, site_id: siteId, transaction_id: reference }),
@@ -44,25 +36,53 @@ export async function POST(request: NextRequest) {
     console.error("CinetPay status check:", error);
     return NextResponse.json({ error: "Vérification CinetPay indisponible" }, { status: 502 });
   }
-  if (!res.ok) {
+  if (!response.ok) {
     return NextResponse.json({ error: "Vérification CinetPay indisponible" }, { status: 502 });
   }
 
-  let check: { code?: string; data?: { status?: string } };
+  let check: {
+    code?: string;
+    api_response_id?: string;
+    data?: {
+      status?: string;
+      amount?: string | number;
+      currency?: string;
+      operator_id?: string | null;
+    };
+  };
   try {
-    check = (await res.json()) as typeof check;
+    check = (await response.json()) as typeof check;
   } catch {
     return NextResponse.json({ error: "Réponse CinetPay invalide" }, { status: 502 });
   }
 
-  if (check.code === "00" && check.data?.status === "ACCEPTED") {
-    const paid = await markOrderPaid(reference);
-    if (paid) void sendOrderPaidEmail(paid).catch(() => undefined);
-  } else if (check.data?.status === "REFUSED") {
+  const status = check.data?.status;
+  if (check.code === "00" && status === "ACCEPTED") {
+    const amount = Number(check.data?.amount);
+    const currency = check.data?.currency?.toUpperCase();
+    if (!Number.isSafeInteger(amount) || !currency) {
+      return NextResponse.json({ error: "Réponse CinetPay incomplète" }, { status: 502 });
+    }
+    const result = await confirmOrderPayment(reference, {
+      provider: "cinetpay",
+      externalEventId: `cinetpay:${reference}:accepted`,
+      amount,
+      currency,
+      providerTransactionId: check.data?.operator_id ?? reference,
+    });
+    if (result.kind === "missing") {
+      return NextResponse.json({ error: "Commande temporairement introuvable" }, { status: 503 });
+    }
+    if (result.kind === "mismatch") {
+      console.error("CinetPay payment mismatch", { reference, reason: result.reason });
+      return NextResponse.json({ error: result.reason }, { status: 400 });
+    }
+    if (result.kind === "paid" && result.shouldSendEmail) {
+      await sendOrderPaidEmail(result.order);
+    }
+  } else if (status === "REFUSED") {
     await cancelPendingOrder(reference);
   }
-  // WAITING_FOR_CUSTOMER et autres statuts intermédiaires : on ne change rien,
-  // CinetPay renverra une notification finale.
 
   return NextResponse.json({ received: true });
 }
