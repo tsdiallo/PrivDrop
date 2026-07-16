@@ -12,11 +12,27 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: privdrop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d privdrop"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     env:
-      # prisma/prepare-deploy.mjs crée ce fichier avant `next build`.
-      DATABASE_URL: file:./seed.db
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/privdrop?schema=public
       NODE_ENV: test
+      SEED_TEST_PASSWORD: ci-preview-password-only
+      ADMIN_PASSWORD: ci-admin-password-only
+      ALLOW_DEMO_PAYMENTS: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,6 +45,37 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate and generate Prisma
+        run: |
+          npx prisma validate --schema prisma/schema.prisma
+          npx prisma generate --schema prisma/schema.prisma
+
+      - name: Apply schema to CI PostgreSQL
+        run: npx prisma db push --skip-generate
+
+      - name: Seed realistic Preview data
+        run: npm run db:seed:preview
+
+      - name: Verify seed cardinalities
+        run: |
+          node --input-type=module <<'NODE'
+          import { PrismaClient } from '@prisma/client';
+          const db = new PrismaClient();
+          const counts = {
+            categories: await db.category.count(),
+            products: await db.product.count(),
+            users: await db.user.count(),
+            orders: await db.order.count(),
+            returns: await db.returnRequest.count(),
+          };
+          await db.$disconnect();
+          const expected = { categories: 10, products: 100, users: 50, orders: 200, returns: 20 };
+          if (JSON.stringify(counts) !== JSON.stringify(expected)) {
+            throw new Error(`Invalid seed cardinalities: ${JSON.stringify(counts)}`);
+          }
+          console.log(counts);
+          NODE
 
       - name: Lint
         run: npm run lint
