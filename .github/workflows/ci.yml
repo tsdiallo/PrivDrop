@@ -63,10 +63,10 @@ jobs:
           npx prisma validate --schema prisma/schema.prisma 2>&1 | tee -a .ci/latest.log
           npx prisma generate --schema prisma/schema.prisma 2>&1 | tee -a .ci/latest.log
 
-      - name: Apply schema to CI PostgreSQL
+      - name: Apply committed PostgreSQL migration
         run: |
           set -o pipefail
-          npx prisma db push --skip-generate 2>&1 | tee -a .ci/latest.log
+          npx prisma migrate deploy 2>&1 | tee -a .ci/latest.log
 
       - name: Seed realistic Preview data
         run: |
