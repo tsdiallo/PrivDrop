@@ -73,26 +73,10 @@ jobs:
           set -o pipefail
           npm run db:seed:preview 2>&1 | tee -a .ci/latest.log
 
-      - name: Verify seed cardinalities
+      - name: Verify Preview data invariants
         run: |
           set -o pipefail
-          node --input-type=module <<'NODE' 2>&1 | tee -a .ci/latest.log
-          import { PrismaClient } from '@prisma/client';
-          const db = new PrismaClient();
-          const counts = {
-            categories: await db.category.count(),
-            products: await db.product.count(),
-            users: await db.user.count(),
-            orders: await db.order.count(),
-            returns: await db.returnRequest.count(),
-          };
-          await db.$disconnect();
-          const expected = { categories: 10, products: 100, users: 50, orders: 200, returns: 20 };
-          if (JSON.stringify(counts) !== JSON.stringify(expected)) {
-            throw new Error(`Invalid seed cardinalities: ${JSON.stringify(counts)}`);
-          }
-          console.log(counts);
-          NODE
+          npm run test:preview-data 2>&1 | tee -a .ci/latest.log
 
       - name: Lint
         run: |
