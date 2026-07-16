@@ -3,6 +3,7 @@ import { z } from "zod";
 import { hasRole, isAuthenticated } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { centsToEur, eurToCents } from "@/lib/money";
 
 const couponSchema = z.object({
   id: z.string().optional(),
@@ -21,7 +22,12 @@ const couponSchema = z.object({
 });
 
 async function listCoupons() {
-  return db.coupon.findMany({ orderBy: { createdAt: "desc" } });
+  const rows = await db.coupon.findMany({ orderBy: { createdAt: "desc" } });
+  return rows.map((coupon) => ({
+    ...coupon,
+    value: coupon.type === "percent" ? coupon.value : centsToEur(coupon.value),
+    minSubtotalEur: centsToEur(coupon.minSubtotalCents),
+  }));
 }
 
 export async function GET(request: NextRequest) {
@@ -31,7 +37,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ coupons: await listCoupons() });
 }
 
-// POST crée, PUT (avec id) met à jour.
 async function upsert(request: NextRequest, isUpdate: boolean) {
   if (!(await hasRole(request, "manager"))) {
     return NextResponse.json({ error: "Rôle manager requis" }, { status: 403 });
@@ -49,9 +54,13 @@ async function upsert(request: NextRequest, isUpdate: boolean) {
       { status: 400 },
     );
   }
-  const { id, startsAt, endsAt, ...fields } = parsed.data;
+
+  const { id, startsAt, endsAt, minSubtotalEur, value, ...fields } = parsed.data;
+  const storedValue = fields.type === "percent" ? Math.round(value) : eurToCents(value);
   const data = {
     ...fields,
+    value: storedValue,
+    minSubtotalCents: eurToCents(minSubtotalEur),
     startsAt: startsAt ? new Date(startsAt) : null,
     endsAt: endsAt ? new Date(endsAt) : null,
   };
@@ -73,8 +82,8 @@ async function upsert(request: NextRequest, isUpdate: boolean) {
     action: isUpdate ? "update" : "create",
     entity: "settings",
     entityId: data.code,
-    summary: `Coupon ${data.code} ${isUpdate ? "modifié" : "créé"} (${data.type === "percent" ? `-${data.value} %` : `-${data.value} €`}${data.active ? "" : ", inactif"})`,
-    after: data,
+    summary: `Coupon ${data.code} ${isUpdate ? "modifié" : "créé"} (${fields.type === "percent" ? `-${Math.round(value)} %` : `-${value.toFixed(2)} €`}${data.active ? "" : ", inactif"})`,
+    after: { ...data, value, minSubtotalEur },
   });
   return NextResponse.json({ coupons: await listCoupons() }, { status: isUpdate ? 200 : 201 });
 }
