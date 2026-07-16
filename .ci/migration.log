@@ -1,0 +1,81 @@
+PostgreSQL baseline — 2026-07-16T22:48:27Z
+Commit: 321b2fab7d3ce2cc6364220116e776f2ad53d4ea
+
+
+> privdrop-storefront@0.1.0 postinstall
+> prisma generate
+
+Prisma schema loaded from prisma/schema.prisma
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 7.8.0                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 297ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Want to turn off tips and other hints? https://pris.ly/tip-4-nohints
+
+
+added 402 packages, and audited 403 packages in 20s
+
+154 packages are looking for funding
+  run `npm fund` for details
+
+2 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+Prisma schema loaded from prisma/schema.prisma
+The schema at prisma/schema.prisma is valid 🚀
+Error: 
+unknown or unexpected option: --to-schema
+
+Usage
+
+  $ prisma migrate diff [options]
+
+Options
+
+  -h, --help               Display this help message
+  --config                 Custom path to your Prisma config file
+  -o, --output             Writes to a file instead of stdout
+
+From and To inputs (1 `--from-...` and 1 `--to-...` must be provided):
+  --from-url               A datasource URL
+  --to-url
+
+  --from-empty             Flag to assume from or to is an empty datamodel
+  --to-empty
+
+  --from-schema-datamodel  Path to a Prisma schema file, uses the datamodel for the diff
+  --to-schema-datamodel
+
+  --from-schema-datasource Path to a Prisma schema file, uses the datasource url for the diff
+  --to-schema-datasource
+
+  --from-migrations        Path to the Prisma Migrate migrations directory
+  --to-migrations
+
+  --from-local-d1          Automatically locate the local Cloudflare D1 database
+  --to-local-d1
+
+Shadow database (only required if using --from-migrations or --to-migrations):
+  --shadow-database-url    URL for the shadow database
+
+Flags
+
+  --script                 Render a SQL script to stdout instead of the default human readable summary (not supported on MongoDB)
+  --exit-code              Change the exit code behavior to signal if the diff is empty or not (Empty: 0, Error: 1, Not empty: 2). Default behavior is Success: 0, Error: 1.
+
+
+Workflow result: failure
