@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit";
-import { listOrders, updateOrder, type OrderStatus } from "@/lib/orders-server";
-import { sendOrderShippedEmail } from "@/lib/emails";
+import { sendOrderPaidEmail, sendOrderShippedEmail } from "@/lib/emails";
+import { updateOrderAsAdmin } from "@/lib/order-admin";
+import { listOrders, type OrderStatus } from "@/lib/orders-server";
 
 const STATUSES: OrderStatus[] = ["pending", "paid", "shipped", "delivered", "cancelled"];
 
@@ -41,7 +42,7 @@ export async function PATCH(request: NextRequest) {
     patch.internalNotes = payload.internalNotes.trim().slice(0, 2000);
   }
 
-  const result = await updateOrder(payload.reference, patch, session.role);
+  const result = await updateOrderAsAdmin(payload.reference, patch, session.role);
   if (result.kind === "missing") {
     return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
   }
@@ -54,7 +55,11 @@ export async function PATCH(request: NextRequest) {
   if (result.kind === "invalid-transition") {
     return NextResponse.json({ error: "Transition de statut interdite" }, { status: 409 });
   }
-  if (result.shippedNow) {
+
+  if (result.paidNow || (patch.status === "paid" && result.order.status === "paid")) {
+    await sendOrderPaidEmail(result.order);
+  }
+  if (result.shippedNow || (patch.status === "shipped" && result.order.status === "shipped")) {
     await sendOrderShippedEmail(result.order);
   }
 
