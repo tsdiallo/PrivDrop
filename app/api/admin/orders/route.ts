@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/admin-auth";
+import { getAdminSession } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit";
 import { listOrders, updateOrder, type OrderStatus } from "@/lib/orders-server";
 import { sendOrderShippedEmail } from "@/lib/emails";
@@ -7,16 +7,15 @@ import { sendOrderShippedEmail } from "@/lib/emails";
 const STATUSES: OrderStatus[] = ["pending", "paid", "shipped", "delivered", "cancelled"];
 
 export async function GET(request: NextRequest) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  }
+  const session = await getAdminSession(request);
+  if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   return NextResponse.json({ orders: await listOrders() });
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!(await isAuthenticated(request))) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  }
+  const session = await getAdminSession(request);
+  if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+
   let payload: {
     reference?: string;
     status?: OrderStatus;
@@ -37,19 +36,30 @@ export async function PATCH(request: NextRequest) {
 
   const patch: { status?: OrderStatus; tracking?: string; internalNotes?: string } = {};
   if (payload.status) patch.status = payload.status;
-  if (typeof payload.tracking === "string") patch.tracking = payload.tracking.trim();
+  if (typeof payload.tracking === "string") patch.tracking = payload.tracking.trim().slice(0, 200);
   if (typeof payload.internalNotes === "string") {
     patch.internalNotes = payload.internalNotes.trim().slice(0, 2000);
   }
 
-  const updated = await updateOrder(payload.reference, patch);
-  if (!updated) {
+  const result = await updateOrder(payload.reference, patch, session.role);
+  if (result.kind === "missing") {
     return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
   }
-  if (patch.status === "shipped") {
-    void sendOrderShippedEmail(updated).catch(() => undefined);
+  if (result.kind === "forbidden") {
+    return NextResponse.json(
+      { error: "Ce changement de statut nécessite le rôle manager ou owner" },
+      { status: 403 },
+    );
   }
+  if (result.kind === "invalid-transition") {
+    return NextResponse.json({ error: "Transition de statut interdite" }, { status: 409 });
+  }
+  if (result.shippedNow) {
+    await sendOrderShippedEmail(result.order);
+  }
+
   await logAudit({
+    actor: session.adminId ?? session.name,
     action: "status",
     entity: "order",
     entityId: payload.reference,
