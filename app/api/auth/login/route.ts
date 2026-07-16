@@ -8,6 +8,12 @@ import {
   USER_COOKIE,
   verifyPassword,
 } from "@/lib/users-server";
+import {
+  clearLoginFailures,
+  getLoginRateLimit,
+  loginRateLimitKeys,
+  recordLoginFailure,
+} from "@/lib/rate-limit";
 
 const schema = z
   .object({
@@ -15,6 +21,13 @@ const schema = z
     password: z.string().min(1).max(200),
   })
   .strict();
+
+function limited(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { error: "Trop de tentatives. Réessaie plus tard." },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
+}
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -25,15 +38,27 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = schema.safeParse(body);
+  const identity = parsed.success ? parsed.data.email : "invalid";
+  const keys = loginRateLimitKeys("client", request, identity);
+  const current = await getLoginRateLimit(keys);
+  if (!current.allowed) return limited(current.retryAfterSeconds);
+
   if (!parsed.success) {
-    return NextResponse.json({ error: "E-mail ou mot de passe incorrect" }, { status: 401 });
+    const failure = await recordLoginFailure(keys);
+    return failure.blocked
+      ? limited(failure.retryAfterSeconds)
+      : NextResponse.json({ error: "E-mail ou mot de passe incorrect" }, { status: 401 });
   }
 
   const user = await findUserByEmail(parsed.data.email);
   if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
-    return NextResponse.json({ error: "E-mail ou mot de passe incorrect" }, { status: 401 });
+    const failure = await recordLoginFailure(keys);
+    return failure.blocked
+      ? limited(failure.retryAfterSeconds)
+      : NextResponse.json({ error: "E-mail ou mot de passe incorrect" }, { status: 401 });
   }
 
+  await clearLoginFailures(keys);
   const token = await createSession(user.id);
   const response = NextResponse.json({ user: await getPublicUser(user.id) });
   response.cookies.set(USER_COOKIE, token, {
