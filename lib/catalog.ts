@@ -1,9 +1,9 @@
-// Accès catalogue côté serveur (Prisma). Les composants et routes ne
-// manipulent que les types de lib/products.ts — brancher une autre source
-// (Shopify Storefront, autre base) ne touche que ce fichier.
+// Accès catalogue côté serveur. Les composants manipulent des euros tandis
+// que PostgreSQL conserve exclusivement les montants en centimes entiers.
 
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { centsToEur } from "./money";
 import type { Availability, Badge, Category, Product, SortKey } from "./products";
 
 type ProductRow = Prisma.ProductGetPayload<{
@@ -18,7 +18,7 @@ const productInclude = {
 
 function toBadge(row: ProductRow): Badge {
   if (row.availability === "soldout") return "soldout";
-  if (row.compareAtEur && row.compareAtEur > row.priceEur) return "sale";
+  if (row.compareAtCents && row.compareAtCents > row.priceCents) return "sale";
   if (row.isNew) return "new";
   return null;
 }
@@ -30,8 +30,8 @@ export function mapProduct(row: ProductRow): Product {
     title: row.title,
     category: row.category.title,
     categorySlug: row.category.slug,
-    priceEur: row.priceEur,
-    compareAtEur: row.compareAtEur,
+    priceEur: centsToEur(row.priceCents),
+    compareAtEur: row.compareAtCents === null ? null : centsToEur(row.compareAtCents),
     availability: row.availability as Availability,
     badge: toBadge(row),
     shortDescription: row.shortDescription,
@@ -40,24 +40,24 @@ export function mapProduct(row: ProductRow): Product {
     seoDescription: row.seoDescription,
     rating: { stars: Math.round(row.ratingAvg * 10) / 10, count: row.ratingCount },
     art: { from: row.artFrom, to: row.artTo, glyph: row.artGlyph },
-    images: row.images.map((i) => ({ url: i.url, alt: i.alt })),
-    variants: row.variants.map((v) => ({
-      id: v.id,
-      title: v.title,
-      sku: v.sku,
-      priceEur: v.priceEur,
-      availability: v.availability as Availability,
+    images: row.images.map((image) => ({ url: image.url, alt: image.alt })),
+    variants: row.variants.map((variant) => ({
+      id: variant.id,
+      title: variant.title,
+      sku: variant.sku,
+      priceEur: variant.priceCents === null ? null : centsToEur(variant.priceCents),
+      availability: variant.availability as Availability,
     })),
   };
 }
 
 export async function getCategories(): Promise<Category[]> {
   const rows = await db.category.findMany({ orderBy: { position: "asc" } });
-  return rows.map((c) => ({
-    slug: c.slug,
-    title: c.title,
-    tagline: c.tagline,
-    art: { from: c.artFrom, to: c.artTo, glyph: c.artGlyph },
+  return rows.map((category) => ({
+    slug: category.slug,
+    title: category.title,
+    tagline: category.tagline,
+    art: { from: category.artFrom, to: category.artTo, glyph: category.artGlyph },
   }));
 }
 
@@ -101,9 +101,9 @@ export async function searchProducts(options: {
       ...(q
         ? {
             OR: [
-              { title: { contains: q } },
-              { description: { contains: q } },
-              { category: { title: { contains: q } } },
+              { title: { contains: q, mode: "insensitive" as const } },
+              { description: { contains: q, mode: "insensitive" as const } },
+              { category: { title: { contains: q, mode: "insensitive" as const } } },
             ],
           }
         : {}),
@@ -111,9 +111,9 @@ export async function searchProducts(options: {
     include: productInclude,
     orderBy:
       options.tri === "prix-asc"
-        ? { priceEur: "asc" }
+        ? { priceCents: "asc" }
         : options.tri === "prix-desc"
-          ? { priceEur: "desc" }
+          ? { priceCents: "desc" }
           : options.tri === "note"
             ? { ratingAvg: "desc" }
             : options.tri === "nouveaute"
@@ -123,15 +123,14 @@ export async function searchProducts(options: {
   return rows.map(mapProduct);
 }
 
-/** Recalcule l'agrégat d'avis d'un produit (appelé à chaque avis posté). */
 export async function refreshProductRating(productId: string): Promise<void> {
-  const agg = await db.review.aggregate({
+  const aggregate = await db.review.aggregate({
     where: { productId },
     _avg: { stars: true },
     _count: true,
   });
   await db.product.update({
     where: { id: productId },
-    data: { ratingAvg: agg._avg.stars ?? 0, ratingCount: agg._count },
+    data: { ratingAvg: aggregate._avg.stars ?? 0, ratingCount: aggregate._count },
   });
 }
