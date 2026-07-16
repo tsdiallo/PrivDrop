@@ -87,7 +87,10 @@ async function deliverEmail(input: {
       : { status: "failed", lastError: result.reason?.slice(0, 1000) ?? "Envoi refusé" },
   });
   if (!result.sent) {
-    throw new Error(result.reason ?? "Échec de l'envoi de l'e-mail");
+    console.error("email outbox:", result.reason ?? "Envoi refusé", {
+      reference: input.order.reference,
+      type: input.type,
+    });
   }
 }
 
