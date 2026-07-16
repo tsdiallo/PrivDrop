@@ -1,0 +1,86 @@
+name: Prepare private Vercel bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".vercel-deploy-trigger-main"
+      - ".github/workflows/vercel-private-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Create compressed source chunks
+        shell: bash
+        run: |
+          python3 <<'PY'
+          import base64
+          import hashlib
+          import io
+          import json
+          import tarfile
+          from pathlib import Path
+
+          root = Path.cwd()
+          excluded_dirs = {".git", ".github", ".vercel-bundle", ".next", "node_modules", "data"}
+          excluded_files = {"prisma/seed.db"}
+
+          buffer = io.BytesIO()
+          with tarfile.open(fileobj=buffer, mode="w:gz", compresslevel=9) as archive:
+              for path in sorted(root.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  rel = path.relative_to(root).as_posix()
+                  if any(part in excluded_dirs for part in path.relative_to(root).parts):
+                      continue
+                  if rel in excluded_files:
+                      continue
+                  archive.add(path, arcname=rel, recursive=False)
+
+          raw = buffer.getvalue()
+          encoded = base64.b64encode(raw).decode("ascii")
+          chunk_size = 18000
+          chunks = [encoded[i:i + chunk_size] for i in range(0, len(encoded), chunk_size)]
+
+          out = Path("/tmp/vercel-bundle")
+          out.mkdir(parents=True, exist_ok=True)
+          for index, chunk in enumerate(chunks):
+              (out / f"part-{index:04d}.txt").write_text(chunk, encoding="ascii")
+
+          manifest = {
+              "chunks": len(chunks),
+              "encodedLength": len(encoded),
+              "archiveBytes": len(raw),
+              "sha256": hashlib.sha256(raw).hexdigest(),
+          }
+          (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print(manifest)
+          PY
+
+      - name: Publish chunks on deployment branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin deploy/vercel-neon
+          git checkout deploy/vercel-neon
+          rm -rf .vercel-bundle
+          mkdir -p .vercel-bundle
+          cp -R /tmp/vercel-bundle/. .vercel-bundle/
+          git add .vercel-bundle
+          if git diff --cached --quiet; then
+            echo "Bundle unchanged"
+            exit 0
+          fi
+          git commit -m "chore: publish private Vercel source bundle"
+          git push origin HEAD:deploy/vercel-neon
