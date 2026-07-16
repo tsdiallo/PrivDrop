@@ -1,0 +1,123 @@
+name: Build Vercel Neon bundle
+
+on:
+  push:
+    branches:
+      - deploy/vercel-neon
+    paths-ignore:
+      - ".vercel-bundle/**"
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: deploy/vercel-neon
+          fetch-depth: 0
+
+      - name: Generate self-extracting Vercel bundle
+        shell: bash
+        run: |
+          python3 <<'PY'
+          import base64
+          import gzip
+          import json
+          from pathlib import Path
+
+          root = Path.cwd()
+          output = root / ".vercel-bundle"
+          output.mkdir(exist_ok=True)
+
+          excluded_dirs = {
+              ".git", ".github", ".vercel-bundle", ".next", "node_modules", "docs", "data"
+          }
+          excluded_files = {
+              "prisma/seed.db",
+          }
+
+          db_ts = '''import { PrismaClient } from "@prisma/client";
+
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+
+export const db = globalForPrisma.prisma ?? new PrismaClient();
+
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+'''
+
+          files = []
+          for path in sorted(root.rglob("*")):
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(root).as_posix()
+              if any(part in excluded_dirs for part in path.relative_to(root).parts):
+                  continue
+              if rel in excluded_files:
+                  continue
+              if path.stat().st_size > 5_000_000:
+                  continue
+
+              data = path.read_bytes()
+              if rel == "prisma/schema.prisma":
+                  text = data.decode("utf-8")
+                  text = text.replace('provider = "sqlite"', 'provider = "postgresql"')
+                  text = text.replace('url      = env("DATABASE_URL")', 'url       = env("DATABASE_URL")\n  directUrl = env("DIRECT_URL")')
+                  data = text.encode("utf-8")
+              elif rel == "lib/db.ts":
+                  data = db_ts.encode("utf-8")
+              elif rel == "package.json":
+                  package = json.loads(data.decode("utf-8"))
+                  package["scripts"]["build"] = "prisma generate && next build"
+                  package["scripts"]["db:push"] = "prisma db push"
+                  package["scripts"]["db:seed"] = "node prisma/seed.mjs"
+                  data = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+              files.append({
+                  "path": rel,
+                  "data": base64.b64encode(data).decode("ascii"),
+              })
+
+          packed = gzip.compress(json.dumps(files, separators=(",", ":")).encode("utf-8"), compresslevel=9)
+          payload = base64.b64encode(packed).decode("ascii")
+
+          bootstrap = f'''import {{ gunzipSync }} from "node:zlib";
+import {{ mkdirSync, writeFileSync }} from "node:fs";
+import {{ dirname }} from "node:path";
+
+const payload = "{payload}";
+const files = JSON.parse(gunzipSync(Buffer.from(payload, "base64")).toString("utf8"));
+
+for (const item of files) {{
+  mkdirSync(dirname(item.path), {{ recursive: true }});
+  writeFileSync(item.path, Buffer.from(item.data, "base64"));
+}}
+
+console.log(`PrivDrop bundle extracted: ${{files.length}} files`);
+'''
+          (output / "vercel-bootstrap.mjs").write_text(bootstrap, encoding="utf-8")
+
+          package = json.loads((root / "package.json").read_text(encoding="utf-8"))
+          package["scripts"]["build"] = "node vercel-bootstrap.mjs && prisma generate && prisma db push && node prisma/seed.mjs && next build"
+          package["scripts"]["postinstall"] = "prisma generate"
+          (output / "package.json").write_text(
+              json.dumps(package, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          print(f"Generated bundle with {len(files)} files; compressed payload {len(payload)} chars")
+          PY
+
+      - name: Commit generated bundle
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .vercel-bundle/package.json .vercel-bundle/vercel-bootstrap.mjs
+          if git diff --cached --quiet; then
+            echo "Bundle unchanged"
+            exit 0
+          fi
+          git commit -m "chore: generate Vercel Neon bundle"
+          git push origin HEAD:deploy/vercel-neon
