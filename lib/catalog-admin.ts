@@ -2,6 +2,7 @@
 
 import { db } from "./db";
 import { logAudit } from "./audit";
+import { centsToEur, eurToCents } from "./money";
 import { getPricingRules, marginPct } from "./pricing";
 import { primaryCostByProduct } from "./suppliers";
 import type { ProductInput } from "./validation/product";
@@ -19,11 +20,8 @@ export interface AdminProductSummary {
   variantCount: number;
   ratingCount: number;
   updatedAt: string;
-  /** Coût total du fournisseur principal (produit + port), null sans sourcing. */
   costEur: number | null;
-  /** Marge en % du prix de vente, null sans sourcing. */
   marginPct: number | null;
-  /** true si la marge est sous le seuil configuré. */
   marginAlert: boolean;
 }
 
@@ -50,10 +48,10 @@ export function slugify(input: string): string {
 
 async function uniqueSlug(base: string, excludeId?: string): Promise<string> {
   let candidate = base || "produit";
-  for (let i = 0; i < 50; i += 1) {
+  for (let index = 0; index < 50; index += 1) {
     const existing = await db.product.findUnique({ where: { slug: candidate } });
     if (!existing || existing.id === excludeId) return candidate;
-    candidate = `${base}-${i + 2}`;
+    candidate = `${base}-${index + 2}`;
   }
   return `${base}-${Date.now().toString(36)}`;
 }
@@ -67,26 +65,26 @@ export async function adminListProducts(): Promise<AdminProductSummary[]> {
     primaryCostByProduct(),
     getPricingRules(),
   ]);
-  return rows.map((r) => {
-    const cost = costs.get(r.id) ?? null;
-    const margin = marginPct(r.priceEur, cost);
+  return rows.map((row) => {
+    const cost = costs.get(row.id) ?? null;
+    const priceEur = centsToEur(row.priceCents);
+    const margin = marginPct(priceEur, cost);
     return {
-      id: r.id,
-      slug: r.slug,
-      title: r.title,
-      status: r.status,
-      category: r.category.title,
-      priceEur: r.priceEur,
-      compareAtEur: r.compareAtEur,
-      availability: r.availability,
-      isNew: r.isNew,
-      variantCount: r._count.variants,
-      ratingCount: r.ratingCount,
-      updatedAt: r.updatedAt.toISOString(),
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      status: row.status,
+      category: row.category.title,
+      priceEur,
+      compareAtEur: row.compareAtCents === null ? null : centsToEur(row.compareAtCents),
+      availability: row.availability,
+      isNew: row.isNew,
+      variantCount: row._count.variants,
+      ratingCount: row.ratingCount,
+      updatedAt: row.updatedAt.toISOString(),
       costEur: cost,
       marginPct: margin,
-      marginAlert:
-        r.status === "published" && margin !== null && margin < rules.minMarginPct,
+      marginAlert: row.status === "published" && margin !== null && margin < rules.minMarginPct,
     };
   });
 }
@@ -107,8 +105,8 @@ export async function adminGetProduct(id: string): Promise<AdminProduct | undefi
     slug: row.slug,
     status: row.status as AdminProduct["status"],
     categorySlug: row.category.slug,
-    priceEur: row.priceEur,
-    compareAtEur: row.compareAtEur,
+    priceEur: centsToEur(row.priceCents),
+    compareAtEur: row.compareAtCents === null ? null : centsToEur(row.compareAtCents),
     availability: row.availability as AdminProduct["availability"],
     isNew: row.isNew,
     shortDescription: row.shortDescription,
@@ -116,13 +114,13 @@ export async function adminGetProduct(id: string): Promise<AdminProduct | undefi
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
     art: { from: row.artFrom, to: row.artTo, glyph: row.artGlyph },
-    images: row.images.map((i) => ({ url: i.url, alt: i.alt })),
-    variants: row.variants.map((v) => ({
-      id: v.id,
-      title: v.title,
-      sku: v.sku,
-      priceEur: v.priceEur,
-      availability: v.availability,
+    images: row.images.map((image) => ({ url: image.url, alt: image.alt })),
+    variants: row.variants.map((variant) => ({
+      id: variant.id,
+      title: variant.title,
+      sku: variant.sku,
+      priceEur: variant.priceCents === null ? null : centsToEur(variant.priceCents),
+      availability: variant.availability,
     })),
   };
 }
@@ -132,8 +130,8 @@ function baseData(input: ProductInput, categoryId: string) {
     title: input.title,
     status: input.status,
     categoryId,
-    priceEur: input.priceEur,
-    compareAtEur: input.compareAtEur,
+    priceCents: eurToCents(input.priceEur),
+    compareAtCents: input.compareAtEur === null ? null : eurToCents(input.compareAtEur),
     availability: input.availability,
     isNew: input.isNew,
     shortDescription: input.shortDescription,
@@ -160,15 +158,19 @@ export async function adminCreateProduct(input: ProductInput): Promise<AdminProd
       ...baseData(input, category.id),
       slug,
       images: {
-        create: input.images.map((img, i) => ({ url: img.url, alt: img.alt, position: i })),
+        create: input.images.map((image, index) => ({
+          url: image.url,
+          alt: image.alt,
+          position: index,
+        })),
       },
       variants: {
-        create: input.variants.map((v, i) => ({
-          title: v.title,
-          sku: v.sku,
-          priceEur: v.priceEur,
-          availability: v.availability,
-          position: i,
+        create: input.variants.map((variant, index) => ({
+          title: variant.title,
+          sku: variant.sku,
+          priceCents: variant.priceEur === null ? null : eurToCents(variant.priceEur),
+          availability: variant.availability,
+          position: index,
         })),
       },
     },
@@ -191,43 +193,40 @@ export async function adminUpdateProduct(
   if (!existing) return undefined;
   const category = await requireCategory(input.categorySlug);
   const slug = await uniqueSlug(input.slug || slugify(input.title), id);
+  const keptIds = input.variants.filter((variant) => variant.id).map((variant) => variant.id!);
 
-  // Variantes : mise à jour de celles qui portent un id (préserve les
-  // références des paniers/commandes), création des nouvelles, suppression
-  // de celles retirées du formulaire.
-  const keptIds = input.variants.filter((v) => v.id).map((v) => v.id!);
   await db.$transaction([
     db.product.update({ where: { id }, data: { ...baseData(input, category.id), slug } }),
     db.productImage.deleteMany({ where: { productId: id } }),
     db.productImage.createMany({
-      data: input.images.map((img, i) => ({
+      data: input.images.map((image, index) => ({
         productId: id,
-        url: img.url,
-        alt: img.alt,
-        position: i,
+        url: image.url,
+        alt: image.alt,
+        position: index,
       })),
     }),
     db.productVariant.deleteMany({ where: { productId: id, id: { notIn: keptIds } } }),
-    ...input.variants.map((v, i) =>
-      v.id
+    ...input.variants.map((variant, index) =>
+      variant.id
         ? db.productVariant.update({
-            where: { id: v.id },
+            where: { id: variant.id },
             data: {
-              title: v.title,
-              sku: v.sku,
-              priceEur: v.priceEur,
-              availability: v.availability,
-              position: i,
+              title: variant.title,
+              sku: variant.sku,
+              priceCents: variant.priceEur === null ? null : eurToCents(variant.priceEur),
+              availability: variant.availability,
+              position: index,
             },
           })
         : db.productVariant.create({
             data: {
               productId: id,
-              title: v.title,
-              sku: v.sku,
-              priceEur: v.priceEur,
-              availability: v.availability,
-              position: i,
+              title: variant.title,
+              sku: variant.sku,
+              priceCents: variant.priceEur === null ? null : eurToCents(variant.priceEur),
+              availability: variant.availability,
+              position: index,
             },
           }),
     ),
@@ -243,7 +242,6 @@ export async function adminUpdateProduct(
   return adminGetProduct(id);
 }
 
-/** Suppression = archivage (le produit disparaît de la boutique, pas des commandes). */
 export async function adminArchiveProduct(id: string): Promise<boolean> {
   const existing = await db.product.findUnique({ where: { id } });
   if (!existing) return false;
