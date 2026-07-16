@@ -24,6 +24,11 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
+      - name: Initialize diagnostics
+        run: |
+          mkdir -p .ci
+          printf 'PostgreSQL baseline — %s\nCommit: %s\n\n' "$(date -u +%FT%TZ)" "$GITHUB_SHA" > .ci/migration.log
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -31,30 +36,47 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee -a .ci/migration.log
 
       - name: Validate Prisma schema
         run: |
-          npx prisma format --schema prisma/schema.prisma
-          npx prisma validate --schema prisma/schema.prisma
+          set -o pipefail
+          npx prisma validate --schema prisma/schema.prisma 2>&1 | tee -a .ci/migration.log
 
       - name: Generate baseline SQL
         run: |
+          set -o pipefail
           mkdir -p prisma/migrations/20260717000000_postgres_foundation
           npx prisma migrate diff \
             --from-empty \
             --to-schema prisma/schema.prisma \
             --script \
-            --output prisma/migrations/20260717000000_postgres_foundation/migration.sql
+            --output prisma/migrations/20260717000000_postgres_foundation/migration.sql \
+            2>&1 | tee -a .ci/migration.log
 
       - name: Commit generated migration
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add prisma/schema.prisma prisma/migrations
+          git add prisma/migrations
           if git diff --cached --quiet; then
-            echo "Baseline already current"
+            echo "Baseline already current" | tee -a .ci/migration.log
           else
             git commit -m "chore: generate PostgreSQL baseline migration"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+
+      - name: Record diagnostics
+        if: always()
+        run: |
+          printf '\nWorkflow result: %s\n' "${{ job.status }}" >> .ci/migration.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/migration.log
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: record migration generation result [skip ci]"
             git push origin HEAD:${{ github.ref_name }}
           fi
