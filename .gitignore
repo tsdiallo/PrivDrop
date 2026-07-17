@@ -43,6 +43,3 @@ next-env.d.ts
 
 # réglages back office (clés API) — jamais dans git
 /data/
-
-# base seedée générée au build
-prisma/seed.db

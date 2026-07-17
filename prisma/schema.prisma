@@ -1,5 +1,4 @@
-// Schéma PrivDrop — Phase A (fondation données).
-// SQLite en développement ; passer à Postgres = changer provider + url.
+// Schéma PrivDrop — PostgreSQL persistant via Neon.
 
 generator client {
   provider      = "prisma-client-js"
@@ -7,8 +6,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // --- Catalogue ---
@@ -26,27 +26,27 @@ model Category {
 }
 
 model Product {
-  id               String           @id @default(cuid())
-  slug             String           @unique
+  id               String                @id @default(cuid())
+  slug             String                @unique
   title            String
-  status           String           @default("published") // draft | published | archived
+  status           String                @default("published") // draft | published | archived
   categoryId       String
-  category         Category         @relation(fields: [categoryId], references: [id])
+  category         Category              @relation(fields: [categoryId], references: [id])
   priceEur         Float
   compareAtEur     Float?
-  availability     String           @default("in_stock") // in_stock | low | soldout
-  isNew            Boolean          @default(false)
-  shortDescription String           @default("")
+  availability     String                @default("in_stock") // in_stock | low | soldout
+  isNew            Boolean               @default(false)
+  shortDescription String                @default("")
   description      String
   seoTitle         String?
   seoDescription   String?
   artFrom          String
   artTo            String
   artGlyph         String
-  ratingAvg        Float            @default(0)
-  ratingCount      Int              @default(0)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  ratingAvg        Float                 @default(0)
+  ratingCount      Int                   @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
   variants         ProductVariant[]
   images           ProductImage[]
   reviews          Review[]
@@ -111,9 +111,9 @@ model Session {
 
 model WishlistItem {
   userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   addedAt   DateTime @default(now())
 
   @@id([userId, productId])
@@ -122,29 +122,29 @@ model WishlistItem {
 // --- Commandes ---
 
 model Order {
-  id          String      @id @default(cuid())
-  reference   String      @unique
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  status      String      @default("pending") // pending | paid | shipped | delivered | cancelled
-  demo        Boolean     @default(false)
-  userId      String?
-  user        User?       @relation(fields: [userId], references: [id])
-  method      String // card | momo | paypal
-  custName    String
-  custEmail   String
-  custAddress String
-  custCity    String
-  custCountry String
-  custPhone   String
-  subtotalEur Float
-  shippingEur Float
-  totalEur    Float
-  tracking      String?
-  internalNotes String      @default("")
-  couponCode    String?
-  discountEur   Float       @default(0)
-  items         OrderItem[]
+  id             String          @id @default(cuid())
+  reference      String          @unique
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  status         String          @default("pending") // pending | paid | shipped | delivered | cancelled
+  demo           Boolean         @default(false)
+  userId         String?
+  user           User?           @relation(fields: [userId], references: [id])
+  method         String // card | momo | paypal
+  custName       String
+  custEmail      String
+  custAddress    String
+  custCity       String
+  custCountry    String
+  custPhone      String
+  subtotalEur    Float
+  shippingEur    Float
+  totalEur       Float
+  tracking       String?
+  internalNotes  String          @default("")
+  couponCode     String?
+  discountEur    Float           @default(0)
+  items          OrderItem[]
   returnRequests ReturnRequest[]
 }
 
