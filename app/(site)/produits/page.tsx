@@ -5,9 +5,9 @@ import { getCategories, searchProducts } from "@/lib/catalog";
 import type { SortKey } from "@/lib/products";
 
 export const metadata: Metadata = {
-  title: "Boutique — PrivDrop",
+  title: "Catalogue — PrivDrop",
   description:
-    "Figurines collector, streetwear, katanas déco et accessoires Shonen. Tout l'arsenal PrivDrop.",
+    "Explorez le catalogue généraliste PrivDrop : maison, high-tech, mode, beauté, loisirs et produits du quotidien.",
 };
 
 const sortKeys: SortKey[] = ["pertinence", "prix-asc", "prix-desc", "note", "nouveaute"];
@@ -27,14 +27,14 @@ export default async function ProduitsPage({ searchParams }: Props) {
   ]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <p className="text-sm uppercase tracking-[0.3em] text-gold-400">La boutique</p>
-      <h1 className="mt-2 font-display text-5xl tracking-wide sm:text-7xl">
-        Tout l&apos;arsenal
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">Catalogue</p>
+      <h1 className="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">
+        Tous les produits
       </h1>
-      <p className="mt-4 max-w-xl text-bone-300">
-        Chaque pièce est sélectionnée, testée et suivie jusqu&apos;à ta porte. Cherche,
-        filtre, choisis ton camp.
+      <p className="mt-5 max-w-2xl text-base leading-relaxed text-text-muted sm:text-lg">
+        Explorez notre sélection et trouvez facilement ce qu&apos;il vous faut. Recherchez,
+        filtrez et comparez en quelques instants.
       </p>
 
       <CatalogFilters
@@ -46,15 +46,14 @@ export default async function ProduitsPage({ searchParams }: Props) {
       />
 
       {results.length === 0 ? (
-        <div className="mt-12 rounded-2xl border border-dashed border-ink-700 p-12 text-center">
-          <p className="font-medium">Aucun résultat</p>
-          <p className="mt-2 text-sm text-bone-300">
-            Essaie un autre mot-clé ou retire un filtre — l&apos;arsenal s&apos;agrandit chaque
-            semaine.
+        <div className="mt-12 rounded-xl border border-dashed border-border-strong bg-white p-10 text-center sm:p-12">
+          <p className="font-display font-semibold">Aucun produit trouvé</p>
+          <p className="mt-2 text-sm text-text-muted">
+            Essayez un autre mot-clé ou retirez un filtre pour élargir les résultats.
           </p>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+        <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
           {results.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

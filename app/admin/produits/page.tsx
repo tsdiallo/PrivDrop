@@ -24,8 +24,8 @@ interface ProductRow {
 
 const statusMeta: Record<string, { label: string; className: string }> = {
   published: { label: "Publié", className: "bg-emerald-500/15 text-emerald-400" },
-  draft: { label: "Brouillon", className: "bg-gold-500/15 text-gold-400" },
-  archived: { label: "Archivé", className: "bg-ink-700 text-bone-300/60" },
+  draft: { label: "Brouillon", className: "bg-amber-50 text-amber-800" },
+  archived: { label: "Archivé", className: "bg-surface-subtle text-text-muted" },
 };
 
 const availabilityLabel: Record<string, string> = {
@@ -51,7 +51,7 @@ export default function AdminProduitsPage() {
       .catch(() => setRows([]));
   }, [router]);
 
-  if (!rows) return <p className="text-bone-300">Chargement…</p>;
+  if (!rows) return <p className="text-text-muted">Chargement…</p>;
 
   const filtered = rows.filter((r) =>
     `${r.title} ${r.category}`.toLowerCase().includes(filter.toLowerCase()),
@@ -60,10 +60,10 @@ export default function AdminProduitsPage() {
   return (
     <div className="max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-4xl tracking-wide">Produits</h1>
+        <h1 className="font-display text-4xl font-bold tracking-tight">Produits</h1>
         <Link
           href="/admin/produits/nouveau"
-          className="rounded-full bg-blood-600 px-6 py-2.5 text-sm font-medium transition-colors hover:bg-blood-500"
+          className="rounded-lg bg-accent px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
         >
           + Nouveau produit
         </Link>
@@ -74,12 +74,12 @@ export default function AdminProduitsPage() {
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         placeholder="Filtrer par titre ou catégorie…"
-        className="mt-6 w-full max-w-sm rounded-full border border-ink-700 bg-ink-950 px-5 py-2 text-sm outline-none transition-colors focus:border-gold-500"
+        className="mt-6 w-full max-w-sm rounded-lg border border-border bg-white px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-text-soft focus:border-accent"
       />
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-ink-700/60">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-white">
         <table className="w-full min-w-[44rem] text-sm">
-          <thead className="bg-ink-900 text-left text-xs uppercase tracking-wider text-bone-300">
+          <thead className="bg-surface-subtle text-left text-xs uppercase tracking-wider text-text-muted">
             <tr>
               <th className="px-4 py-3">Produit</th>
               <th className="px-4 py-3">Statut</th>
@@ -91,13 +91,13 @@ export default function AdminProduitsPage() {
               <th className="px-4 py-3">Avis</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink-700/60">
+          <tbody className="divide-y divide-border">
             {filtered.map((p) => (
-              <tr key={p.id} className="bg-ink-900/40 transition-colors hover:bg-ink-900">
+              <tr key={p.id} className="bg-white transition-colors hover:bg-surface-subtle">
                 <td className="px-4 py-3">
                   <Link
                     href={`/admin/produits/${p.id}`}
-                    className="font-medium hover:text-gold-400"
+                    className="font-medium hover:text-accent"
                   >
                     {p.title}
                   </Link>
@@ -111,25 +111,25 @@ export default function AdminProduitsPage() {
                     {statusMeta[p.status]?.label ?? p.status}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-bone-300">{p.category}</td>
-                <td className="px-4 py-3 text-gold-400">
+                <td className="px-4 py-3 text-text-muted">{p.category}</td>
+                <td className="px-4 py-3 font-semibold text-accent">
                   {formatPrice(p.priceEur)}
                   {p.compareAtEur && (
-                    <span className="ml-1.5 text-xs text-bone-300 line-through">
+                    <span className="ml-1.5 text-xs font-normal text-text-soft line-through">
                       {formatPrice(p.compareAtEur)}
                     </span>
                   )}
                 </td>
                 <td className="px-4 py-3">
                   {p.marginPct === null ? (
-                    <span className="text-bone-300/50" title="Aucun sourcing fournisseur">
+                    <span className="text-text-soft" title="Aucun sourcing fournisseur">
                       —
                     </span>
                   ) : (
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         p.marginAlert
-                          ? "bg-blood-600/15 text-blood-400"
+                          ? "bg-red-50 text-red-700"
                           : "bg-emerald-500/15 text-emerald-400"
                       }`}
                       title={p.costEur !== null ? `Coût total ${p.costEur.toFixed(2)} €` : undefined}
@@ -139,16 +139,16 @@ export default function AdminProduitsPage() {
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-bone-300">
+                <td className="px-4 py-3 text-text-muted">
                   {availabilityLabel[p.availability] ?? p.availability}
                 </td>
-                <td className="px-4 py-3 text-bone-300">{p.variantCount || "—"}</td>
-                <td className="px-4 py-3 text-bone-300">{p.ratingCount}</td>
+                <td className="px-4 py-3 text-text-muted">{p.variantCount || "—"}</td>
+                <td className="px-4 py-3 text-text-muted">{p.ratingCount}</td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-bone-300">
+                <td colSpan={8} className="px-4 py-10 text-center text-text-muted">
                   Aucun produit ne correspond.
                 </td>
               </tr>

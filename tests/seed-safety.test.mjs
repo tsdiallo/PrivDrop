@@ -18,7 +18,22 @@ test("safe catalogue seed preserves records and creates only missing data", asyn
   assert.equal(typeof seedCatalog, "function");
 
   const calls = { categories: [], products: [], variants: [] };
-  const categoryRows = ["figurines", "vetements", "katanas", "accessoires"].map(
+  const categoryRows = [
+    "high-tech",
+    "electromenager",
+    "maison-cuisine",
+    "mode-beaute",
+    "sport-loisirs",
+    "auto-moto",
+    "bricolage-jardin",
+    "jeux-video",
+    "jouets-puericulture",
+    "livres-papeterie",
+    "epicerie-boissons",
+    "animalerie",
+    "bagagerie-voyage",
+    "sante-hygiene",
+  ].map(
     (slug) => ({ id: `category-${slug}`, slug }),
   );
   const db = {
@@ -34,15 +49,15 @@ test("safe catalogue seed preserves records and creates only missing data", asyn
     },
     productVariant: {
       findMany: async ({ where }) =>
-        where.productId === "product-hoodie-ronin-noir" ? [{ title: "S" }] : [],
+        where.productId === "product-sweat-capuche-essentiel" ? [{ title: "S" }] : [],
       createMany: async (args) => calls.variants.push(args),
     },
   };
 
   const result = await seedCatalog(db);
 
-  assert.deepEqual(result, { categories: 4, products: 16, demoRatings: false });
-  assert.equal(calls.categories.length, 4);
+  assert.deepEqual(result, { categories: 14, products: 16, demoRatings: false });
+  assert.equal(calls.categories.length, 14);
   assert.ok(calls.categories.every(({ update }) => Object.keys(update).length === 0));
   assert.equal(calls.products.length, 16);
   assert.ok(calls.products.every(({ update }) => Object.keys(update).length === 0));
@@ -52,11 +67,33 @@ test("safe catalogue seed preserves records and creates only missing data", asyn
     ),
   );
 
-  const hoodieVariants = calls.variants
+  const apparelVariants = calls.variants
     .flatMap(({ data }) => data)
-    .filter(({ productId }) => productId === "product-hoodie-ronin-noir")
+    .filter(({ productId }) => productId === "product-sweat-capuche-essentiel")
     .map(({ title }) => title);
-  assert.deepEqual(hoodieVariants, ["M", "L", "XL"]);
+  assert.deepEqual(apparelVariants, ["M", "L", "XL"]);
+});
+
+test("catalogue seed contains only general marketplace content", () => {
+  const source = readFileSync("prisma/seed-lib.mjs", "utf8");
+
+  assert.match(source, /high-tech/);
+  assert.match(source, /maison-cuisine/);
+  assert.match(source, /bagagerie-voyage/);
+  assert.doesNotMatch(
+    source,
+    /shonen|manga|katana|rōnin|samouraï|kanji|torii|figurine|鬼|侍|刀|戦/i,
+  );
+});
+
+test("Preview content migration is explicit and non-destructive", () => {
+  const path = "prisma/content-migrations/20260717_general_marketplace.sql";
+  assert.equal(existsSync(path), true);
+  const source = readFileSync(path, "utf8");
+
+  assert.match(source, /PD-MROZIFU5-4TKC/);
+  assert.match(source, /sweat-capuche-essentiel/);
+  assert.doesNotMatch(source, /DELETE\s+FROM|TRUNCATE|DROP\s+TABLE/i);
 });
 
 test("seed entrypoint contains no destructive catalogue reset", () => {

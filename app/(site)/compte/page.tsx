@@ -13,7 +13,7 @@ const tiles = [
     detail: "Suivi, historique et rachat en un clic",
   },
   { href: "/compte/adresses", title: "Adresses", detail: "Carnet de livraison" },
-  { href: "/compte/favoris", title: "Favoris", detail: "Ta liste d'envies" },
+  { href: "/compte/favoris", title: "Favoris", detail: "Votre liste d'envies" },
   { href: "/compte/parametres", title: "Paramètres", detail: "Profil et mot de passe" },
 ];
 
@@ -31,8 +31,8 @@ export default function CompteApercu() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl tracking-wide sm:text-5xl">
-        {user ? `Salut, ${user.name.split(" ")[0]}.` : "Mon compte"}
+      <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
+        {user ? `Bonjour, ${user.name.split(" ")[0]}.` : "Mon compte"}
       </h1>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -40,10 +40,10 @@ export default function CompteApercu() {
           <Link
             key={tile.href}
             href={tile.href}
-            className="rounded-2xl border border-ink-700/60 bg-ink-900 p-5 transition-colors hover:border-gold-500/40"
+            className="rounded-xl border border-border bg-white p-5 transition-colors hover:border-border-strong hover:shadow-sm"
           >
             <p className="font-medium">{tile.title}</p>
-            <p className="mt-1 text-sm text-bone-300">{tile.detail}</p>
+            <p className="mt-1 text-sm text-text-muted">{tile.detail}</p>
           </Link>
         ))}
       </div>
@@ -51,17 +51,17 @@ export default function CompteApercu() {
       {orders.length > 0 && (
         <section className="mt-10">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-2xl tracking-wide">Dernières commandes</h2>
-            <Link href="/compte/commandes" className="text-sm text-gold-400 hover:underline">
+            <h2 className="font-display text-2xl font-bold tracking-tight">Dernières commandes</h2>
+            <Link href="/compte/commandes" className="text-sm font-medium text-accent hover:underline">
               Tout voir
             </Link>
           </div>
-          <ul className="mt-4 divide-y divide-ink-700/60 rounded-2xl border border-ink-700/60 bg-ink-900">
+          <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-white">
             {orders.slice(0, 3).map((order) => (
               <li key={order.reference}>
                 <Link
                   href={`/compte/commandes/${order.reference}`}
-                  className="flex flex-wrap items-center gap-3 p-4 transition-colors hover:bg-ink-800/50"
+                  className="flex flex-wrap items-center gap-3 p-4 transition-colors hover:bg-surface-subtle"
                 >
                   <span className="font-mono text-sm">{order.reference}</span>
                   <span
@@ -69,7 +69,7 @@ export default function CompteApercu() {
                   >
                     {statusMeta[order.status].label}
                   </span>
-                  <span className="ml-auto font-semibold text-gold-400">
+                  <span className="ml-auto font-display font-bold text-accent">
                     {formatPrice(order.totalEur)}
                   </span>
                 </Link>

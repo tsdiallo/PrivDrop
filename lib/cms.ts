@@ -12,20 +12,20 @@ export interface CmsContent {
 
 export const DEFAULT_CMS: CmsContent = {
   marquee: [
-    "★★★★★ « Qualité de figurine irréprochable » — Aïcha, Dakar",
+    "★★★★★ « Service rapide et produits conformes » — Aïcha, Dakar",
     "Livraison suivie 10–20 j",
     "Paiement Orange Money · MTN MoMo · Wave",
-    "-10 % avec le code LEGENDE",
-    "★★★★★ « Le hoodie Rōnin est devenu mon uniforme » — Théo, Paris",
+    "-10 % sur votre première commande",
+    "★★★★★ « Une commande simple du début à la fin » — Théo, Paris",
     "Retours gratuits 30 jours",
     "Paiement sécurisé CB · Apple Pay · PayPal",
   ],
   hero: {
-    kicker: "Drop limité — Édition Écarlate",
-    title1: "Porte la légende.",
-    title2: "Rejoins le combat.",
+    kicker: "Des milliers de produits, une seule adresse",
+    title1: "Tout ce qu’il vous faut.",
+    title2: "Livré simplement.",
     subtitle:
-      "Figurines collector, streetwear et katanas déco inspirés des plus grands récits Shonen. Pièces sélectionnées, livraison suivie partout.",
+      "High-tech, maison, mode, beauté et loisirs : une sélection claire, des prix accessibles et une livraison suivie partout.",
   },
   faq: [
     {
@@ -38,15 +38,15 @@ export const DEFAULT_CMS: CmsContent = {
     },
     {
       q: "Comment suivre ma commande ?",
-      a: "Depuis ton espace client → Mes commandes : chaque commande affiche son avancement et son numéro de suivi cliquable.",
+      a: "Depuis votre espace client → Mes commandes : chaque commande affiche son avancement et son numéro de suivi cliquable.",
     },
     {
       q: "Puis-je retourner un article ?",
       a: "Oui, sous 30 jours après réception, non utilisé et dans son emballage d'origine — la demande se fait depuis le détail de ta commande.",
     },
     {
-      q: "Les produits sont-ils officiels ?",
-      a: "Nous vendons exclusivement des produits officiels sous licence ou des créations originales inspirées de l'esthétique Shonen — jamais de contrefaçon.",
+      q: "Comment les produits sont-ils sélectionnés ?",
+      a: "Nous privilégions les références utiles, bien présentées et proposées par des partenaires identifiés, avec des informations produit transparentes.",
     },
   ],
 };

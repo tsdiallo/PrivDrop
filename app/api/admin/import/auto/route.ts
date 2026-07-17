@@ -21,10 +21,20 @@ const schema = z.object({
 });
 
 const artByCategory: Record<string, { from: string; to: string; glyph: string }> = {
-  figurines: { from: "#3b0d15", to: "#111013", glyph: "像" },
-  vetements: { from: "#1d1b2e", to: "#111013", glyph: "衣" },
-  katanas: { from: "#2e2410", to: "#111013", glyph: "刀" },
-  accessoires: { from: "#0f2320", to: "#111013", glyph: "品" },
+  "high-tech": { from: "#dfe9e6", to: "#ffffff", glyph: "HT" },
+  electromenager: { from: "#eef0eb", to: "#ffffff", glyph: "EL" },
+  "maison-cuisine": { from: "#ece7df", to: "#ffffff", glyph: "MC" },
+  "mode-beaute": { from: "#eee3e3", to: "#ffffff", glyph: "MB" },
+  "sport-loisirs": { from: "#e3e9df", to: "#ffffff", glyph: "SP" },
+  "auto-moto": { from: "#e5e8ea", to: "#ffffff", glyph: "AM" },
+  "bricolage-jardin": { from: "#e5eadf", to: "#ffffff", glyph: "BJ" },
+  "jeux-video": { from: "#e6e4ed", to: "#ffffff", glyph: "JV" },
+  "jouets-puericulture": { from: "#f0e7dc", to: "#ffffff", glyph: "JP" },
+  "livres-papeterie": { from: "#e8e3dc", to: "#ffffff", glyph: "LP" },
+  "epicerie-boissons": { from: "#eee7d8", to: "#ffffff", glyph: "EB" },
+  animalerie: { from: "#e7e2da", to: "#ffffff", glyph: "AN" },
+  "bagagerie-voyage": { from: "#dfe8e8", to: "#ffffff", glyph: "BV" },
+  "sante-hygiene": { from: "#e8ece7", to: "#ffffff", glyph: "SH" },
 };
 
 export async function POST(request: NextRequest) {
@@ -67,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
     try {
       const priceEur = suggestPrice(p.costEur, rules.markup);
-      const art = artByCategory[categorySlug] ?? artByCategory.accessoires;
+      const art = artByCategory[categorySlug] ?? artByCategory["maison-cuisine"];
       const product = await adminCreateProduct({
         title: p.title.slice(0, 200),
         slug: "",
