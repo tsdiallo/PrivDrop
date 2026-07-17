@@ -113,7 +113,7 @@ const pages: Record<string, PageDef> = {
       },
       {
         heading: "Les produits sont-ils officiels ?",
-        body: "Nous vendons exclusivement des produits officiels sous licence ou des créations originales inspirées de l'esthétique Shonen — jamais de contrefaçon.",
+        body: "Nous sélectionnons des références proposées par des partenaires identifiés et présentées avec des informations produit transparentes.",
       },
     ],
   },
@@ -147,14 +147,14 @@ export default async function InfoPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-      <h1 className="font-display text-5xl tracking-wide">{def.title}</h1>
+      <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{def.title}</h1>
       <div className="mt-10 space-y-8">
         {def.sections.map((section) => (
           <section key={section.heading}>
-            <h2 className="font-display text-2xl tracking-wide text-gold-400">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-accent">
               {section.heading}
             </h2>
-            <p className="mt-2 leading-relaxed text-bone-300">{section.body}</p>
+            <p className="mt-2 leading-relaxed text-text-muted">{section.body}</p>
           </section>
         ))}
       </div>

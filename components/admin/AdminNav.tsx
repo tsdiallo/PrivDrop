@@ -37,25 +37,25 @@ export default function AdminNav() {
             href={link.href}
             className={`whitespace-nowrap rounded-lg px-3 py-2 transition-colors ${
               active
-                ? "bg-blood-600/15 text-bone-100"
-                : "text-bone-300 hover:bg-ink-800 hover:text-bone-100"
+                ? "bg-accent-soft font-medium text-accent"
+                : "text-text-muted hover:bg-surface-subtle hover:text-text"
             }`}
           >
             {link.label}
           </Link>
         );
       })}
-      <div className="md:mt-6 md:border-t md:border-ink-700/60 md:pt-4">
+      <div className="md:mt-6 md:border-t md:border-border md:pt-4">
         <Link
           href="/"
-          className="block whitespace-nowrap rounded-lg px-3 py-2 text-bone-300 transition-colors hover:bg-ink-800 hover:text-bone-100"
+          className="block whitespace-nowrap rounded-lg px-3 py-2 text-text-muted transition-colors hover:bg-surface-subtle hover:text-text"
         >
           ← Voir la boutique
         </Link>
         <button
           type="button"
           onClick={logout}
-          className="block w-full whitespace-nowrap rounded-lg px-3 py-2 text-left text-bone-300 transition-colors hover:bg-ink-800 hover:text-blood-400"
+          className="block w-full whitespace-nowrap rounded-lg px-3 py-2 text-left text-text-muted transition-colors hover:bg-red-50 hover:text-red-700"
         >
           Se déconnecter
         </button>

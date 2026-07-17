@@ -24,13 +24,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const badgeStyles: Record<string, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-gold-500 text-ink-950" },
-  sale: { label: "Sale", className: "bg-blood-600 text-bone-100" },
-  soldout: { label: "Épuisé", className: "bg-ink-700 text-bone-300" },
+  new: { label: "Nouveau", className: "bg-accent-soft text-accent" },
+  sale: { label: "Promotion", className: "bg-accent text-white" },
+  soldout: { label: "Épuisé", className: "bg-surface-subtle text-text-muted" },
 };
 
 const reassurance = [
-  "Livraison suivie 10–20 jours, tracking sur ton compte",
+  "Livraison suivie sous 10–20 jours, suivi disponible dans votre compte",
   "Retours gratuits sous 30 jours",
   "Paiement sécurisé : CB, Apple Pay, PayPal, Orange Money, MTN MoMo, Wave",
 ];
@@ -89,31 +89,30 @@ export default async function ProduitPage({ params }: Props) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <nav className="text-sm text-bone-300">
-        <Link href="/produits" className="hover:text-bone-100">
-          Boutique
+      <nav className="text-sm text-text-muted">
+        <Link href="/produits" className="hover:text-accent">
+          Catalogue
         </Link>
         <span className="mx-2">/</span>
-        <Link href={`/produits?cat=${product.categorySlug}`} className="hover:text-bone-100">
+        <Link href={`/produits?cat=${product.categorySlug}`} className="hover:text-accent">
           {product.category}
         </Link>
       </nav>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-2">
+      <div className="mt-6 grid gap-10 lg:grid-cols-2 lg:gap-14">
         <div
-          className="relative flex aspect-square items-center justify-center overflow-hidden rounded-3xl border border-ink-700/60"
+          className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-border bg-white"
           style={{
-            background: `radial-gradient(circle at 50% 35%, ${product.art.from}, ${product.art.to} 75%)`,
+            background: "linear-gradient(145deg, #eeece7, #ffffff 78%)",
           }}
         >
-          {/* Placeholder visuel : galerie photo produit à l'intégration des assets. */}
-          <span aria-hidden className="select-none font-display text-[12rem] text-bone-100/80">
-            {product.art.glyph}
+          <span aria-hidden className="select-none font-display text-lg font-bold uppercase tracking-[0.3em] text-text-soft/70">
+            PrivDrop
           </span>
           {badge && (
             <span
@@ -125,33 +124,33 @@ export default async function ProduitPage({ params }: Props) {
         </div>
 
         <div className="flex flex-col">
-          <p className="text-xs uppercase tracking-[0.3em] text-gold-400">{product.category}</p>
-          <h1 className="mt-2 font-display text-4xl tracking-wide sm:text-5xl">{product.title}</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">{product.category}</p>
+          <h1 className="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{product.title}</h1>
           <div className="mt-3">
             <Stars stars={product.rating.stars} count={product.rating.count} />
           </div>
           <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-3xl font-semibold text-gold-400">
+            <span className="font-display text-3xl font-bold text-accent">
               {formatPrice(product.priceEur)}
             </span>
             {product.compareAtEur && (
-              <span className="text-lg text-bone-300 line-through">
+              <span className="text-lg text-text-soft line-through">
                 {formatPrice(product.compareAtEur)}
               </span>
             )}
           </div>
-          <p className="mt-6 leading-relaxed text-bone-300">{product.description}</p>
+          <p className="mt-6 leading-relaxed text-text-muted">{product.description}</p>
           <div className="mt-8 flex items-center gap-3">
             <div className="flex-1">
               <AddToCart product={product} />
             </div>
             <WishlistButton productId={product.id} />
           </div>
-          <ul className="mt-8 space-y-2 border-t border-ink-700/60 pt-6 text-sm text-bone-300">
+          <ul className="mt-8 space-y-2 border-t border-border pt-6 text-sm text-text-muted">
             {reassurance.map((item) => (
               <li key={item} className="flex gap-2">
-                <span aria-hidden className="text-gold-400">
-                  ✦
+                <span aria-hidden className="text-accent">
+                  ✓
                 </span>
                 {item}
               </li>
@@ -164,8 +163,8 @@ export default async function ProduitPage({ params }: Props) {
 
       {related.length > 0 && (
         <section className="pt-20">
-          <h2 className="font-display text-3xl tracking-wide sm:text-4xl">
-            Complète ta panoplie
+          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            Produits similaires
           </h2>
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
             {related.map((p) => (

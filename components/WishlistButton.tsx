@@ -31,8 +31,8 @@ export default function WishlistButton({ productId }: { productId: string }) {
       title={active ? "Retirer des favoris" : "Ajouter aux favoris"}
       className={`flex size-12 shrink-0 items-center justify-center rounded-full border text-xl transition-colors ${
         active
-          ? "border-blood-500 bg-blood-600/15 text-blood-400"
-          : "border-ink-700 text-bone-300 hover:border-blood-500 hover:text-blood-400"
+          ? "border-accent bg-accent-soft text-accent"
+          : "border-border bg-white text-text-muted hover:border-accent hover:text-accent"
       }`}
     >
       {active ? "♥" : "♡"}

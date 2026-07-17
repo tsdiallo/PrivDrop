@@ -39,12 +39,12 @@ export default function CompteLayout({ children }: { children: React.ReactNode }
 
   if (isLoginPage) return <>{children}</>;
   if (!checked) {
-    return <p className="mx-auto max-w-6xl px-4 py-16 text-bone-300 sm:px-6">Chargement…</p>;
+    return <p className="mx-auto max-w-7xl px-4 py-16 text-text-muted sm:px-6">Chargement…</p>;
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <p className="text-sm uppercase tracking-[0.3em] text-gold-400">Espace client</p>
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Espace client</p>
       <div className="mt-4 flex flex-col gap-8 md:flex-row">
         <nav className="flex gap-1 overflow-x-auto text-sm md:w-52 md:shrink-0 md:flex-col">
           {links.map((link) => {
@@ -56,8 +56,8 @@ export default function CompteLayout({ children }: { children: React.ReactNode }
                 href={link.href}
                 className={`whitespace-nowrap rounded-lg px-3 py-2 transition-colors ${
                   active
-                    ? "bg-blood-600/15 text-bone-100"
-                    : "text-bone-300 hover:bg-ink-800 hover:text-bone-100"
+                    ? "bg-accent-soft font-medium text-accent"
+                    : "text-text-muted hover:bg-white hover:text-text"
                 }`}
               >
                 {link.label}

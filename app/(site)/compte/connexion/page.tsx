@@ -29,27 +29,27 @@ function ConnexionForm() {
       }
       router.push(next);
     } catch {
-      setError("Connexion impossible, vérifie ton réseau.");
+      setError("Connexion impossible, vérifiez votre réseau.");
     } finally {
       setSubmitting(false);
     }
   }
 
   const field =
-    "w-full rounded-xl border border-ink-700 bg-ink-950 px-4 py-3 outline-none transition-colors focus:border-gold-500";
+    "w-full rounded-lg border border-border bg-white px-4 py-3 outline-none transition-colors placeholder:text-text-soft focus:border-accent";
 
   return (
     <div className="mx-auto max-w-md px-4 py-20 sm:px-6">
-      <h1 className="font-display text-5xl tracking-wide">
-        {mode === "login" ? "Bon retour." : "Rejoins-nous."}
+      <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+        {mode === "login" ? "Connectez-vous" : "Créez votre compte"}
       </h1>
-      <p className="mt-2 text-bone-300">
+      <p className="mt-3 text-text-muted">
         {mode === "login"
-          ? "Connecte-toi pour suivre tes commandes et retrouver tes favoris."
-          : "Un compte pour suivre tes commandes, gérer tes adresses et tes favoris."}
+          ? "Accédez au suivi de vos commandes et à vos favoris."
+          : "Suivez vos commandes, gérez vos adresses et retrouvez vos favoris."}
       </p>
 
-      <div className="mt-8 flex rounded-full border border-ink-700 p-1 text-sm">
+      <div className="mt-8 flex rounded-lg border border-border bg-white p-1 text-sm">
         {(["login", "register"] as const).map((m) => (
           <button
             key={m}
@@ -58,8 +58,8 @@ function ConnexionForm() {
               setMode(m);
               setError(null);
             }}
-            className={`flex-1 rounded-full py-2 transition-colors ${
-              mode === m ? "bg-blood-600 text-bone-100" : "text-bone-300 hover:text-bone-100"
+            className={`flex-1 rounded-md py-2 font-medium transition-colors ${
+              mode === m ? "bg-accent text-white" : "text-text-muted hover:text-text"
             }`}
           >
             {m === "login" ? "Connexion" : "Créer un compte"}
@@ -98,11 +98,11 @@ function ConnexionForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-full bg-blood-600 py-3 font-medium transition-colors hover:bg-blood-500 disabled:bg-ink-700 disabled:text-bone-300"
+          className="w-full rounded-lg bg-accent py-3 font-semibold text-white transition-colors hover:bg-accent-hover disabled:bg-surface-subtle disabled:text-text-soft"
         >
           {submitting ? "Un instant…" : mode === "login" ? "Se connecter" : "Créer mon compte"}
         </button>
-        {error && <p className="text-center text-sm text-blood-400">{error}</p>}
+        {error && <p className="text-center text-sm text-red-700">{error}</p>}
       </form>
     </div>
   );

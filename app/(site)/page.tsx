@@ -8,13 +8,16 @@ import BestSellers from "@/components/BestSellers";
 import CategoryTiles from "@/components/CategoryTiles";
 import Mission from "@/components/Mission";
 import Community from "@/components/Community";
+import AdSlot from "@/components/AdSlot";
 
 export default function Home() {
   return (
     <>
+      <AdSlot placement="top" />
       <Hero />
       <Marquee />
       <BestSellers />
+      <AdSlot placement="in-content" />
       <CategoryTiles />
       <Mission />
       <Community />

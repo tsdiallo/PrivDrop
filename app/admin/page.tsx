@@ -92,26 +92,26 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="max-w-4xl">
-      <h1 className="font-display text-4xl tracking-wide">Tableau de bord</h1>
+    <div className="max-w-5xl">
+      <h1 className="font-display text-4xl font-bold tracking-tight">Tableau de bord</h1>
       <div className="mt-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((card) => (
           <Link
             key={card.label}
             href={card.href}
-            className="rounded-2xl border border-ink-700/60 bg-ink-900 p-5 transition-colors hover:border-gold-500/40"
+            className="rounded-xl border border-border bg-white p-5 transition-colors hover:border-border-strong hover:shadow-sm"
           >
-            <p className="text-sm text-bone-300">{card.label}</p>
-            <p className="mt-2 font-display text-4xl text-gold-400">{card.value}</p>
+            <p className="text-sm text-text-muted">{card.label}</p>
+            <p className="mt-2 font-display text-3xl font-bold text-accent">{card.value}</p>
           </Link>
         ))}
       </div>
-      <div className="mt-10 rounded-2xl border border-ink-700/60 bg-ink-900 p-6">
-        <h2 className="font-display text-2xl tracking-wide">Prochaines actions</h2>
-        <ul className="mt-4 space-y-2 text-sm text-bone-300">
+      <div className="mt-10 rounded-xl border border-border bg-white p-6">
+        <h2 className="font-display text-2xl font-bold tracking-tight">Prochaines actions</h2>
+        <ul className="mt-4 space-y-2 text-sm text-text-muted">
           <li>
             1. Coller les clés API dans{" "}
-            <Link href="/admin/integrations" className="text-gold-400 hover:underline">
+            <Link href="/admin/integrations" className="font-medium text-accent hover:underline">
               Intégrations API
             </Link>{" "}
             (paiements, fournisseurs, marketing).

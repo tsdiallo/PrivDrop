@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
-import { Bebas_Neue, Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Bebas_Neue({
-  variable: "--font-display",
-  weight: "400",
+const heading = Plus_Jakarta_Sans({
+  variable: "--font-heading",
+  weight: ["600", "700", "800"],
   subsets: ["latin"],
 });
 
 const body = Inter({
   variable: "--font-body",
+  weight: ["400", "500", "600"],
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "PrivDrop — L'arsenal Shonen premium",
+  title: "PrivDrop — Marketplace généraliste",
   description:
-    "Figurines, vêtements, katanas déco et accessoires inspirés de l'univers Shonen. Livraison suivie, retours 30 jours, paiement CB et mobile money.",
+    "High-tech, maison, mode, beauté et loisirs : trouvez les produits du quotidien au bon prix, avec livraison suivie et paiement sécurisé.",
 };
 
 export default function RootLayout({
@@ -25,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${display.variable} ${body.variable} h-full antialiased`}>
+    <html lang="fr" className={`${heading.variable} ${body.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

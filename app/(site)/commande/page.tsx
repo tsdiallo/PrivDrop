@@ -92,7 +92,7 @@ export default function CommandePage() {
         label: data.result.label!,
       });
     } catch {
-      setCouponError("Vérification impossible, réessaie.");
+      setCouponError("Vérification impossible, réessayez.");
     }
   }
 
@@ -151,7 +151,7 @@ export default function CommandePage() {
         totalEur: number;
       };
       if (!res.ok) {
-        setError(data.error ?? "Une erreur est survenue, réessaie.");
+        setError(data.error ?? "Une erreur est survenue, réessayez.");
         return;
       }
 
@@ -184,7 +184,7 @@ export default function CommandePage() {
         window.location.assign(data.url);
       }
     } catch {
-      setError("Connexion impossible, vérifie ton réseau et réessaie.");
+      setError("Connexion impossible, vérifiez votre réseau et réessayez.");
     } finally {
       setSubmitting(false);
     }
@@ -193,21 +193,21 @@ export default function CommandePage() {
   if (lines.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
-        <h1 className="font-display text-5xl tracking-wide">Panier vide</h1>
-        <p className="mt-4 text-bone-300">Ta commande attend encore ses reliques.</p>
+        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Votre panier est vide</h1>
+        <p className="mt-4 text-text-muted">Découvrez le catalogue pour commencer vos achats.</p>
         <Link
           href="/produits"
-          className="mt-8 inline-block rounded-full bg-blood-600 px-8 py-3 font-medium transition-colors hover:bg-blood-500"
+          className="mt-8 inline-block rounded-lg bg-accent px-8 py-3 font-semibold text-white transition-colors hover:bg-accent-hover"
         >
-          Retour à la boutique
+          Voir le catalogue
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <h1 className="font-display text-5xl tracking-wide sm:text-6xl">Commande</h1>
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Finaliser la commande</h1>
       <form
         className="mt-10 grid gap-10 lg:grid-cols-[1fr_24rem]"
         onSubmit={(e) => {
@@ -216,35 +216,35 @@ export default function CommandePage() {
         }}
       >
         <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-bone-300">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-text-muted">
             Récapitulatif
           </h2>
-          <ul className="mt-4 divide-y divide-ink-700/60 rounded-2xl border border-ink-700/60 bg-ink-900">
+          <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-white">
             {lines.map(({ product, variant, variantId, qty, unitPriceEur }) => (
               <li key={`${product.id}:${variantId ?? ""}`} className="flex items-center gap-4 p-4">
                 <div
-                  className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-ink-700/60"
+                  className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-subtle"
                   style={{
-                    background: `radial-gradient(circle at 50% 35%, ${product.art.from}, ${product.art.to} 75%)`,
+                    background: "linear-gradient(145deg, #eeece7, #ffffff)",
                   }}
                 >
-                  <span aria-hidden className="font-display text-2xl text-bone-100/80">
-                    {product.art.glyph}
+                  <span aria-hidden className="font-display text-[10px] font-bold uppercase tracking-wider text-text-soft">
+                    PrivDrop
                   </span>
                 </div>
                 <div className="flex-1">
                   <p className="font-medium">{product.title}</p>
-                  {variant && <p className="text-xs text-bone-300">{variant.title}</p>}
-                  <p className="text-sm text-bone-300">Quantité : {qty}</p>
+                  {variant && <p className="text-xs text-text-muted">{variant.title}</p>}
+                  <p className="text-sm text-text-muted">Quantité : {qty}</p>
                 </div>
-                <span className="font-semibold text-gold-400">
+                <span className="font-display font-bold text-accent">
                   {formatPrice(unitPriceEur * qty)}
                 </span>
               </li>
             ))}
           </ul>
 
-          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wider text-bone-300">
+          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wider text-text-muted">
             Livraison
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -253,7 +253,7 @@ export default function CommandePage() {
                 key={field.key}
                 className={`block text-sm ${field.span ? "sm:col-span-2" : ""}`}
               >
-                <span className="text-bone-300">{field.label}</span>
+                <span className="font-medium text-text-muted">{field.label}</span>
                 <input
                   type={field.type}
                   required
@@ -261,13 +261,13 @@ export default function CommandePage() {
                   onChange={(e) =>
                     setCustomer((prev) => ({ ...prev, [field.key]: e.target.value }))
                   }
-                  className="mt-1 w-full rounded-xl border border-ink-700 bg-ink-950 px-4 py-2.5 outline-none transition-colors focus:border-gold-500"
+                  className="mt-1 w-full rounded-lg border border-border bg-white px-4 py-2.5 outline-none transition-colors focus:border-accent"
                 />
               </label>
             ))}
           </div>
 
-          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wider text-bone-300">
+          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wider text-text-muted">
             Moyen de paiement
           </h2>
           <div className="mt-4 space-y-3">
@@ -276,8 +276,8 @@ export default function CommandePage() {
                 key={pm.id}
                 className={`flex cursor-pointer items-center gap-4 rounded-2xl border p-4 transition-colors ${
                   method === pm.id
-                    ? "border-gold-500/60 bg-ink-900"
-                    : "border-ink-700/60 bg-ink-900/50 hover:border-ink-700"
+                    ? "border-accent bg-accent-soft"
+                    : "border-border bg-white hover:border-border-strong"
                 }`}
               >
                 <input
@@ -286,65 +286,65 @@ export default function CommandePage() {
                   value={pm.id}
                   checked={method === pm.id}
                   onChange={() => setMethod(pm.id)}
-                  className="accent-[#c8102e]"
+                  className="accent-[#285f5a]"
                 />
                 <span className="flex-1">
                   {pm.label}
-                  {pm.via && <span className="ml-2 text-xs text-bone-300">{pm.via}</span>}
+                  {pm.via && <span className="ml-2 text-xs text-text-muted">{pm.via}</span>}
                 </span>
               </label>
             ))}
           </div>
         </section>
 
-        <aside className="h-fit rounded-2xl border border-ink-700/60 bg-ink-900 p-6">
+        <aside className="h-fit rounded-xl border border-border bg-white p-6 shadow-sm">
           <div className="mb-4 flex gap-2">
             <input
               type="text"
               value={couponInput}
               onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
               placeholder="Code promo"
-              className="w-full rounded-full border border-ink-700 bg-ink-950 px-4 py-2 font-mono text-xs uppercase outline-none transition-colors focus:border-gold-500"
+              className="w-full rounded-lg border border-border bg-white px-4 py-2 font-mono text-xs uppercase outline-none transition-colors focus:border-accent"
             />
             <button
               type="button"
               disabled={!couponInput.trim()}
               onClick={() => void applyCoupon()}
-              className="shrink-0 rounded-full border border-gold-500/50 px-4 py-2 text-xs text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950 disabled:border-ink-700 disabled:text-bone-300/50"
+              className="shrink-0 rounded-lg border border-accent px-4 py-2 text-xs font-semibold text-accent transition-colors hover:bg-accent-soft disabled:border-border disabled:text-text-soft"
             >
               Appliquer
             </button>
           </div>
-          {couponError && <p className="mb-3 text-xs text-blood-400">{couponError}</p>}
+          {couponError && <p className="mb-3 text-xs text-red-700">{couponError}</p>}
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-bone-300">Sous-total</dt>
+              <dt className="text-text-muted">Sous-total</dt>
               <dd>{formatPrice(subtotalEur)}</dd>
             </div>
             {coupon && (
-              <div className="flex justify-between text-gold-400">
+              <div className="flex justify-between text-accent">
                 <dt>Code {coupon.code} ({coupon.label})</dt>
                 <dd>-{formatPrice(discount)}</dd>
               </div>
             )}
             <div className="flex justify-between">
-              <dt className="text-bone-300">Livraison</dt>
+              <dt className="text-text-muted">Livraison</dt>
               <dd>{shipping === 0 ? "Offerte" : formatPrice(shipping)}</dd>
             </div>
-            <div className="flex justify-between border-t border-ink-700/60 pt-3 text-base font-semibold">
+            <div className="flex justify-between border-t border-border pt-3 text-base font-semibold">
               <dt>Total</dt>
-              <dd className="text-gold-400">{formatPrice(total)}</dd>
+              <dd className="font-display font-bold text-accent">{formatPrice(total)}</dd>
             </div>
           </dl>
           <button
             type="submit"
             disabled={submitting}
-            className="mt-6 w-full rounded-full bg-blood-600 py-3 font-medium transition-colors hover:bg-blood-500 disabled:cursor-wait disabled:bg-ink-700 disabled:text-bone-300"
+            className="mt-6 w-full rounded-lg bg-accent py-3 font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:bg-surface-subtle disabled:text-text-soft"
           >
             {submitting ? "Redirection…" : `Payer ${formatPrice(total)}`}
           </button>
-          {error && <p className="mt-3 text-center text-sm text-blood-400">{error}</p>}
-          <p className="mt-3 text-center text-[11px] text-bone-300">
+          {error && <p className="mt-3 text-center text-sm text-red-700">{error}</p>}
+          <p className="mt-3 text-center text-[11px] text-text-muted">
             Paiement sécurisé — CB, Apple Pay &amp; mobile money. Retours 30 jours.
           </p>
         </aside>

@@ -43,7 +43,7 @@ export default function ReviewsSection({ productId }: { productId: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (stars === 0) {
-      setError("Choisis une note en étoiles");
+      setError("Choisissez une note en étoiles");
       return;
     }
     setBusy(true);
@@ -68,9 +68,9 @@ export default function ReviewsSection({ productId }: { productId: string }) {
       setMyUserId(data.myUserId ?? null);
       setText("");
       setStars(0);
-      setMessage("Merci pour ton avis ⚔️");
+      setMessage("Merci pour votre avis.");
     } catch {
-      setError("Connexion impossible, réessaie.");
+      setError("Connexion impossible, réessayez.");
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,7 @@ export default function ReviewsSection({ productId }: { productId: string }) {
   return (
     <section id="avis" className="scroll-mt-24 pt-20">
       <div className="flex flex-wrap items-baseline gap-4">
-        <h2 className="font-display text-3xl tracking-wide sm:text-4xl">Avis clients</h2>
+        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Avis clients</h2>
         {average !== null && (
           <Stars stars={Math.round(average * 10) / 10} count={reviews!.length} />
         )}
@@ -94,31 +94,31 @@ export default function ReviewsSection({ productId }: { productId: string }) {
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_24rem]">
         <div>
           {reviews === null ? (
-            <p className="text-bone-300">Chargement…</p>
+            <p className="text-text-muted">Chargement…</p>
           ) : reviews.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-ink-700 p-8 text-center text-sm text-bone-300">
-              Aucun avis pour l&apos;instant — sois la première légende à donner le tien.
+            <div className="rounded-xl border border-dashed border-border-strong bg-white p-8 text-center text-sm text-text-muted">
+              Aucun avis pour l&apos;instant. Soyez la première personne à partager votre expérience.
             </div>
           ) : (
             <ul className="space-y-4">
               {reviews.map((review) => (
                 <li
                   key={review.id}
-                  className="rounded-2xl border border-ink-700/60 bg-ink-900 p-5"
+                  className="rounded-xl border border-border bg-white p-5"
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="font-medium">{review.userName}</span>
                     {review.verified && (
-                      <span className="rounded-full bg-gold-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-gold-400">
+                      <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
                         Achat vérifié
                       </span>
                     )}
                     {review.userId === myUserId && (
-                      <span className="rounded-full bg-ink-700 px-2.5 py-0.5 text-[11px] text-bone-300">
-                        Ton avis
+                      <span className="rounded-full bg-surface-subtle px-2.5 py-0.5 text-[11px] text-text-muted">
+                        Votre avis
                       </span>
                     )}
-                    <span className="ml-auto text-xs text-bone-300">
+                    <span className="ml-auto text-xs text-text-muted">
                       {new Date(review.createdAt).toLocaleDateString("fr-FR", {
                         dateStyle: "medium",
                       })}
@@ -127,30 +127,30 @@ export default function ReviewsSection({ productId }: { productId: string }) {
                   <div className="mt-1.5">
                     <Stars stars={review.stars} size="text-xs" />
                   </div>
-                  <p className="mt-3 text-sm leading-relaxed text-bone-300">{review.text}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-text-muted">{review.text}</p>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <aside className="h-fit rounded-2xl border border-ink-700/60 bg-ink-900 p-5">
+        <aside className="h-fit rounded-xl border border-border bg-white p-5">
           {myUserId === null ? (
             <div className="text-sm">
-              <p className="font-medium">Tu as testé ce produit ?</p>
-              <p className="mt-1 text-bone-300">
-                Connecte-toi pour laisser ton avis et aider la communauté.
+              <p className="font-medium">Vous avez testé ce produit ?</p>
+              <p className="mt-1 text-text-muted">
+                Connectez-vous pour laisser votre avis et aider les autres clients.
               </p>
               <Link
                 href={`/compte/connexion?next=${encodeURIComponent(`${pathname}#avis`)}`}
-                className="mt-4 inline-block rounded-full border border-gold-500/50 px-6 py-2 text-gold-400 transition-colors hover:bg-gold-500 hover:text-ink-950"
+                className="mt-4 inline-block rounded-lg border border-accent px-6 py-2 font-medium text-accent transition-colors hover:bg-accent-soft"
               >
                 Se connecter
               </Link>
             </div>
           ) : (
             <form onSubmit={submit} className="text-sm">
-              <p className="font-medium">{mine ? "Modifier ton avis" : "Laisser un avis"}</p>
+              <p className="font-medium">{mine ? "Modifier votre avis" : "Laisser un avis"}</p>
               <div
                 className="mt-3 flex gap-1 text-2xl"
                 role="radiogroup"
@@ -167,7 +167,7 @@ export default function ReviewsSection({ productId }: { productId: string }) {
                     onMouseEnter={() => setHover(n)}
                     onMouseLeave={() => setHover(0)}
                     className={`transition-colors ${
-                      n <= (hover || stars) ? "text-gold-400" : "text-ink-700"
+                      n <= (hover || stars) ? "text-rating" : "text-border-strong"
                     }`}
                   >
                     ★
@@ -181,18 +181,18 @@ export default function ReviewsSection({ productId }: { productId: string }) {
                 rows={4}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={mine ? mine.text : "Qualité, délais, ressenti… raconte."}
-                className="mt-3 w-full rounded-xl border border-ink-700 bg-ink-950 px-4 py-3 outline-none transition-colors placeholder:text-bone-300/50 focus:border-gold-500"
+                placeholder={mine ? mine.text : "Qualité, délais, utilisation… partagez votre expérience."}
+                className="mt-3 w-full rounded-lg border border-border bg-white px-4 py-3 outline-none transition-colors placeholder:text-text-soft focus:border-accent"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="mt-3 w-full rounded-full bg-blood-600 py-2.5 font-medium transition-colors hover:bg-blood-500 disabled:bg-ink-700 disabled:text-bone-300"
+                className="mt-3 w-full rounded-lg bg-accent py-2.5 font-semibold text-white transition-colors hover:bg-accent-hover disabled:bg-surface-subtle disabled:text-text-soft"
               >
                 {busy ? "Envoi…" : "Publier"}
               </button>
-              {error && <p className="mt-2 text-center text-blood-400">{error}</p>}
-              {message && <p className="mt-2 text-center text-gold-400">{message}</p>}
+              {error && <p className="mt-2 text-center text-red-700">{error}</p>}
+              {message && <p className="mt-2 text-center text-accent">{message}</p>}
             </form>
           )}
         </aside>
