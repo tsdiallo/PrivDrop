@@ -78,6 +78,24 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Generate Prisma runtime for offline handoff
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npx prisma generate
+          tar -czf /tmp/privdrop-prisma-runtime.tar.gz \
+            node_modules/.prisma \
+            node_modules/@prisma/client \
+            node_modules/@prisma/engines
+
+      - name: Upload Prisma runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: privdrop-prisma-runtime
+          path: /tmp/privdrop-prisma-runtime.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Publish transfer metadata on deployment branch
         shell: bash
         run: |
