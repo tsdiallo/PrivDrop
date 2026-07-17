@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/migration-config.test.mjs",
+    "test": "node --test tests/migration-config.test.mjs tests/seed-safety.test.mjs",
     "test:integration": "node --test tests/database.integration.test.mjs",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
