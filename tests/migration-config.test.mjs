@@ -30,6 +30,10 @@ test("runtime and tracing contain no embedded SQLite fallback", () => {
 
   assert.doesNotMatch(dbSource, /file:|\/tmp|seed\.db|copyFileSync/);
   assert.doesNotMatch(nextConfig, /seed\.db|outputFileTracingIncludes/);
+  assert.match(
+    nextConfig,
+    /turbopack:\s*\{[\s\S]*root:\s*process\.cwd\(\)[\s\S]*\}/,
+  );
   assert.match(envExample, /^DATABASE_URL=$/m);
   assert.match(envExample, /^DIRECT_URL=$/m);
   assert.doesNotMatch(envExample, /file:/);
