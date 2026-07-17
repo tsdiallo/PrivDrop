@@ -22,6 +22,13 @@ export async function PUT(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
-  await saveSettings(values);
+  try {
+    await saveSettings(values);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Réglage invalide" },
+      { status: 400 },
+    );
+  }
   return NextResponse.json({ groups: await getSettingStatuses() });
 }

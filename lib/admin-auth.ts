@@ -1,7 +1,7 @@
 // Authentification du back office : comptes administrateurs individuels avec
-// rôles, sessions en base (cookie httpOnly). Le mot de passe historique
-// (ADMIN_PASSWORD / « privdrop ») reste accepté et ouvre une session owner —
-// à remplacer par de vrais comptes dans Back office → Équipe.
+// rôles, sessions en base (cookie httpOnly). Le mot de passe historique reste
+// disponible en développement ; en production il doit être explicitement
+// configuré et ne peut pas conserver la valeur de démonstration.
 //
 // Rôles : owner (tout, dont clés API et équipe) ; manager (catalogue,
 // fournisseurs, import, promotions, contenu, paramètres) ; support
@@ -27,12 +27,28 @@ export interface AdminSessionInfo {
   name: string;
 }
 
-async function legacyPassword(): Promise<string> {
-  return (await getSecret("ADMIN_PASSWORD")) || DEFAULT_PASSWORD;
+function isAdminRole(value: string): value is AdminRole {
+  return Object.hasOwn(ROLE_RANK, value);
+}
+
+/**
+ * Le mot de passe de démonstration n'est jamais accepté en production.
+ * Un compte AdminUser reste utilisable même si ADMIN_PASSWORD n'est pas défini.
+ */
+async function legacyPassword(): Promise<string | undefined> {
+  const configured = await getSecret("ADMIN_PASSWORD");
+  if (configured) {
+    if (process.env.NODE_ENV === "production" && configured === DEFAULT_PASSWORD) {
+      return undefined;
+    }
+    return configured;
+  }
+  return process.env.NODE_ENV === "production" ? undefined : DEFAULT_PASSWORD;
 }
 
 export async function isDefaultPassword(): Promise<boolean> {
-  return (await legacyPassword()) === DEFAULT_PASSWORD;
+  const configured = await getSecret("ADMIN_PASSWORD");
+  return configured === DEFAULT_PASSWORD || (!configured && process.env.NODE_ENV !== "production");
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -53,13 +69,19 @@ export async function adminLogin(
     const admin = await db.adminUser.findUnique({
       where: { email: email.trim().toLowerCase() },
     });
-    if (!admin || !admin.active || !verifyPassword(password, admin.passwordHash)) {
+    if (
+      !admin ||
+      !admin.active ||
+      !isAdminRole(admin.role) ||
+      !verifyPassword(password, admin.passwordHash)
+    ) {
       return null;
     }
     adminId = admin.id;
-    role = admin.role as AdminRole;
+    role = admin.role;
   } else {
-    if (!safeEqual(password, await legacyPassword())) return null;
+    const legacy = await legacyPassword();
+    if (!legacy || !safeEqual(password, legacy)) return null;
     role = "owner";
   }
 
@@ -86,8 +108,12 @@ export async function getAdminSession(
   });
   if (!session || session.expiresAt <= new Date()) return null;
   if (session.admin && !session.admin.active) return null;
+
+  const role = session.admin?.role ?? session.role;
+  if (!isAdminRole(role)) return null;
+
   return {
-    role: (session.admin?.role ?? session.role) as AdminRole,
+    role,
     adminId: session.adminId,
     name: session.admin?.name ?? "Owner",
   };

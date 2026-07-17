@@ -6,9 +6,7 @@
 //    complet ci-dessous.
 //  - DSers et Importify sont des applications Shopify/WooCommerce sans API
 //    publique tierce : leur équivalent ici est l'API Dropshipping officielle
-//    AliExpress (open.aliexpress.com), qui exige une app développeur approuvée
-//    et un jeton OAuth marchand — le connecteur renvoie la marche à suivre
-//    tant que ces prérequis ne sont pas remplis.
+//    AliExpress, qui exige une app développeur approuvée et un OAuth marchand.
 
 import { fetchCjProduct } from "./cj";
 
@@ -27,18 +25,31 @@ export type FetchResult =
   | { ok: true; source: string; prefill: SupplierProductPrefill }
   | { ok: false; source: string; reason: string };
 
+function belongsToDomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
 export async function fetchSupplierProduct(url: string): Promise<FetchResult> {
-  let host: string;
+  let parsed: URL;
   try {
-    host = new URL(url).hostname;
+    parsed = new URL(url);
   } catch {
     return { ok: false, source: "inconnu", reason: "URL invalide" };
   }
 
-  if (host.includes("cjdropshipping")) {
-    return fetchCjProduct(url);
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    return {
+      ok: false,
+      source: parsed.hostname || "inconnu",
+      reason: "L'URL fournisseur doit utiliser HTTPS et ne contenir aucun identifiant",
+    };
   }
-  if (host.includes("aliexpress")) {
+
+  const host = parsed.hostname.toLowerCase();
+  if (belongsToDomain(host, "cjdropshipping.com")) {
+    return fetchCjProduct(parsed.toString());
+  }
+  if (belongsToDomain(host, "aliexpress.com")) {
     return {
       ok: false,
       source: "AliExpress",
@@ -46,7 +57,7 @@ export async function fetchSupplierProduct(url: string): Promise<FetchResult> {
         "L'API Dropshipping officielle AliExpress (celle qu'utilise DSers) exige une app développeur approuvée sur open.aliexpress.com et une autorisation OAuth du compte marchand. Colle App key / App secret dans Intégrations API puis demande l'activation du connecteur — en attendant, saisis les champs manuellement.",
     };
   }
-  if (host.includes("alibaba")) {
+  if (belongsToDomain(host, "alibaba.com")) {
     return {
       ok: false,
       source: "Alibaba",

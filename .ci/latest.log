@@ -1,0 +1,207 @@
+PrivDrop CI — 2026-07-16T22:54:55Z
+Commit: 91246417124e50843828b4246006d9e11c677c26
+
+
+> privdrop-storefront@0.1.0 postinstall
+> prisma generate
+
+Prisma schema loaded from prisma/schema.prisma
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 7.8.0                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 504ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+
+added 402 packages, and audited 403 packages in 17s
+
+154 packages are looking for funding
+  run `npm fund` for details
+
+2 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+Prisma schema loaded from prisma/schema.prisma
+The schema at prisma/schema.prisma is valid 🚀
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 823ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "privdrop", schema "public" at "localhost:5432"
+
+1 migration found in prisma/migrations
+
+Applying migration `20260717000000_postgres_foundation`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260717000000_postgres_foundation/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+
+> privdrop-storefront@0.1.0 db:seed:preview
+> node prisma/seed/preview.mjs && node prisma/seed/normalize-preview.mjs
+
+Seed Preview terminé { categories: 10, products: 100, users: 50, orders: 200, returns: 20 }
+
+> privdrop-storefront@0.1.0 test:preview-data
+> node scripts/verify-preview-data.mjs
+
+Preview data invariants verified {
+  categories: 10,
+  products: 100,
+  users: 50,
+  orders: 200,
+  returns: 20,
+  suppliers: 3,
+  links: 100
+}
+
+> privdrop-storefront@0.1.0 lint
+> eslint
+
+
+/home/runner/work/PrivDrop/PrivDrop/app/(site)/commande/confirmation/page.tsx
+  97:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+/home/runner/work/PrivDrop/PrivDrop/lib/cart.tsx
+  111:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+✖ 2 problems (0 errors, 2 warnings)
+  0 errors and 2 warnings potentially fixable with the `--fix` option.
+
+
+> privdrop-storefront@0.1.0 typecheck
+> tsc --noEmit
+
+
+> privdrop-storefront@0.1.0 build
+> prisma generate && next build
+
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 452ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Interested in query caching in just a few lines of code? Try Accelerate today! https://pris.ly/tip-3-accelerate
+
+⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+▲ Next.js 16.2.10 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 7.2s
+  Running TypeScript ...
+  Finished TypeScript in 6.8s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/66) ...
+  Generating static pages using 1 worker (16/66) 
+  Generating static pages using 1 worker (32/66) 
+  Generating static pages using 1 worker (49/66) 
+✓ Generating static pages using 1 worker (66/66) in 645ms
+  Finalizing page optimization ...
+
+Route (app)                            Revalidate  Expire
+┌ ○ /                                          1m      1y
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/activite
+├ ○ /admin/clients
+├ ○ /admin/commandes
+├ ○ /admin/contenu
+├ ○ /admin/equipe
+├ ○ /admin/fournisseurs
+├ ○ /admin/import
+├ ○ /admin/integrations
+├ ○ /admin/login
+├ ○ /admin/parametres
+├ ○ /admin/produits
+├ ƒ /admin/produits/[id]
+├ ○ /admin/promotions
+├ ƒ /api/account/addresses
+├ ƒ /api/account/orders
+├ ƒ /api/account/profile
+├ ƒ /api/account/returns
+├ ƒ /api/account/wishlist
+├ ƒ /api/admin/admins
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/cms
+├ ƒ /api/admin/coupons
+├ ƒ /api/admin/customers
+├ ƒ /api/admin/import
+├ ƒ /api/admin/import/auto
+├ ƒ /api/admin/import/fetch
+├ ƒ /api/admin/login
+├ ƒ /api/admin/orders
+├ ƒ /api/admin/products
+├ ƒ /api/admin/products/[id]
+├ ƒ /api/admin/products/[id]/sourcing
+├ ƒ /api/admin/returns
+├ ƒ /api/admin/settings
+├ ƒ /api/admin/shop-config
+├ ƒ /api/admin/suppliers
+├ ƒ /api/admin/sync
+├ ƒ /api/auth/login
+├ ƒ /api/auth/me
+├ ƒ /api/auth/register
+├ ƒ /api/checkout
+├ ƒ /api/coupons/validate
+├ ƒ /api/cron/sync-suppliers
+├ ƒ /api/orders/status
+├ ƒ /api/products
+├ ƒ /api/reviews
+├ ƒ /api/shop-config
+├ ƒ /api/webhooks/cinetpay
+├ ƒ /api/webhooks/stripe
+├ ○ /commande
+├ ○ /commande/confirmation
+├ ○ /compte
+├ ○ /compte/adresses
+├ ○ /compte/commandes
+├ ƒ /compte/commandes/[ref]
+├ ○ /compte/connexion
+├ ○ /compte/favoris
+├ ○ /compte/parametres
+├ ● /infos/[page]                              1m      1y
+│ ├ /infos/cgv                                 1m      1y
+│ ├ /infos/livraison-retours                   1m      1y
+│ ├ /infos/mentions-legales                    1m      1y
+│ └ [+2 more paths]
+├ ƒ /produits
+├ ƒ /produits/[slug]
+├ ○ /robots.txt
+└ ○ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+
+
+Workflow result: success

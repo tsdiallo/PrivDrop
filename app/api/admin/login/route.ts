@@ -1,19 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { ADMIN_COOKIE, adminLogin, adminLogout, isDefaultPassword } from "@/lib/admin-auth";
+import {
+  clearLoginFailures,
+  getLoginRateLimit,
+  loginRateLimitKeys,
+  recordLoginFailure,
+} from "@/lib/rate-limit";
+
+const schema = z
+  .object({
+    email: z.string().trim().email().max(254).optional().or(z.literal("")),
+    password: z.string().min(1).max(200),
+  })
+  .strict();
+
+function limited(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { error: "Trop de tentatives. Réessaie plus tard." },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
+}
 
 export async function POST(request: NextRequest) {
-  let payload: { email?: string; password?: string } = {};
+  let body: unknown;
   try {
-    payload = (await request.json()) as typeof payload;
+    body = await request.json();
   } catch {
-    /* corps invalide → refus */
+    return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
 
-  const session = await adminLogin(payload.email ?? "", payload.password ?? "");
+  const parsed = schema.safeParse(body);
+  const identity = parsed.success ? parsed.data.email || "legacy" : "invalid";
+  const keys = loginRateLimitKeys("admin", request, identity);
+  const current = await getLoginRateLimit(keys);
+  if (!current.allowed) return limited(current.retryAfterSeconds);
+
+  if (!parsed.success) {
+    const failure = await recordLoginFailure(keys);
+    return failure.blocked
+      ? limited(failure.retryAfterSeconds)
+      : NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
+  }
+
+  const session = await adminLogin(parsed.data.email ?? "", parsed.data.password);
   if (!session) {
-    return NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
+    const failure = await recordLoginFailure(keys);
+    return failure.blocked
+      ? limited(failure.retryAfterSeconds)
+      : NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
   }
 
+  await clearLoginFailures(keys);
   const response = NextResponse.json({
     ok: true,
     role: session.role,

@@ -1,24 +1,16 @@
-// Couche paiement côté serveur — utilisée uniquement par /api/checkout.
-//
-// Trois fournisseurs derrière une même interface :
-//  - Stripe (CB, Apple Pay, Google Pay) pour Europe / US ;
-//  - CinetPay (Orange Money, MTN MoMo, Wave) pour l'Afrique francophone ;
-//  - un mode démo qui simule la session quand les clés API ne sont pas
-//    configurées (voir .env.example), pour développer le flux de bout en bout.
-//
-// En production, la confirmation ferme de la commande doit venir du webhook
-// du fournisseur (checkout.session.completed chez Stripe, notify_url chez
-// CinetPay), pas du retour navigateur.
+// Adaptateurs de paiement. La commande et son Payment existent en base avant
+// tout appel réseau ; ce module ne génère donc jamais de référence métier.
 
 import { getSecret } from "./settings";
+import { xofFromEurCents } from "./money";
 
-export type PaymentMethod = "card" | "momo" | "paypal";
+export type PaymentMethod = "card" | "momo";
+export type PaymentProvider = "stripe" | "cinetpay" | "demo";
 
 export interface CheckoutLine {
-  /** Libellé affiché chez le prestataire (titre + variante). */
   title: string;
   qty: number;
-  unitPriceEur: number;
+  unitPriceCents: number;
 }
 
 export interface CheckoutCustomer {
@@ -31,128 +23,161 @@ export interface CheckoutCustomer {
 }
 
 export interface CheckoutInput {
+  reference: string;
   lines: CheckoutLine[];
-  totalEur: number;
+  totalCents: number;
   method: PaymentMethod;
   customer: CheckoutCustomer;
-  /** Origine (https://…) utilisée pour construire les URLs de retour. */
   origin: string;
 }
 
 export interface CheckoutSession {
   reference: string;
-  /** URL vers laquelle rediriger le client pour payer (ou confirmer en démo). */
+  provider: PaymentProvider;
+  providerSessionId: string | null;
+  providerTransactionId: string | null;
   url: string;
   demo: boolean;
+  amount: number;
+  currency: "EUR" | "XOF";
 }
 
-function newReference(): string {
-  const stamp = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `PD-${stamp}-${rand}`;
+function demoPaymentsAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_PAYMENTS === "true";
 }
 
-export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSession> {
-  const reference = newReference();
-
-  // Clés lues dans le magasin de réglages (back office → Intégrations API),
-  // avec repli sur les variables d'environnement.
-  if (input.method === "card") {
-    const stripeKey = await getSecret("STRIPE_SECRET_KEY");
-    if (stripeKey) return stripeSession(input, reference, stripeKey);
-  }
-  if (input.method === "momo") {
-    const [apiKey, siteId] = await Promise.all([
-      getSecret("CINETPAY_API_KEY"),
-      getSecret("CINETPAY_SITE_ID"),
-    ]);
-    if (apiKey && siteId) return cinetpaySession(input, reference, apiKey, siteId);
-  }
-
-  // Mode démo : aucun prestataire configuré pour ce moyen de paiement.
+function demoSession(input: CheckoutInput): CheckoutSession {
   return {
-    reference,
-    url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}&demo=1`,
+    reference: input.reference,
+    provider: "demo",
+    providerSessionId: `demo_${input.reference}`,
+    providerTransactionId: input.reference,
+    url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(input.reference)}&demo=1`,
     demo: true,
+    amount: input.totalCents,
+    currency: "EUR",
   };
 }
 
-// --- Stripe Checkout (https://docs.stripe.com/api/checkout/sessions/create) ---
+function missingProvider(input: CheckoutInput, provider: string): CheckoutSession {
+  if (demoPaymentsAllowed()) return demoSession(input);
+  throw new Error(`${provider} n'est pas configuré en production`);
+}
 
-async function stripeSession(
-  input: CheckoutInput,
-  reference: string,
-  secretKey: string,
-): Promise<CheckoutSession> {
+export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSession> {
+  if (input.totalCents < 0 || !Number.isSafeInteger(input.totalCents)) {
+    throw new TypeError("Montant de commande invalide");
+  }
+  if (input.totalCents === 0) return demoSession(input);
+
+  if (input.method === "card") {
+    const stripeKey = await getSecret("STRIPE_SECRET_KEY");
+    return stripeKey
+      ? stripeSession(input, stripeKey)
+      : missingProvider(input, "Stripe");
+  }
+
+  const [apiKey, siteId] = await Promise.all([
+    getSecret("CINETPAY_API_KEY"),
+    getSecret("CINETPAY_SITE_ID"),
+  ]);
+  return apiKey && siteId
+    ? cinetpaySession(input, apiKey, siteId)
+    : missingProvider(input, "CinetPay");
+}
+
+async function stripeSession(input: CheckoutInput, secretKey: string): Promise<CheckoutSession> {
   const params = new URLSearchParams({
     mode: "payment",
-    client_reference_id: reference,
+    client_reference_id: input.reference,
     customer_email: input.customer.email,
-    success_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}`,
+    success_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(input.reference)}`,
     cancel_url: `${input.origin}/commande`,
   });
-  input.lines.forEach(({ title, qty, unitPriceEur }, i) => {
-    params.set(`line_items[${i}][quantity]`, String(qty));
-    params.set(`line_items[${i}][price_data][currency]`, "eur");
-    params.set(`line_items[${i}][price_data][unit_amount]`, String(Math.round(unitPriceEur * 100)));
-    params.set(`line_items[${i}][price_data][product_data][name]`, title);
+  input.lines.forEach(({ title, qty, unitPriceCents }, index) => {
+    params.set(`line_items[${index}][quantity]`, String(qty));
+    params.set(`line_items[${index}][price_data][currency]`, "eur");
+    params.set(`line_items[${index}][price_data][unit_amount]`, String(unitPriceCents));
+    params.set(`line_items[${index}][price_data][product_data][name]`, title);
   });
 
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+  const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: params,
+    signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) {
-    throw new Error(`Stripe: ${res.status} ${await res.text()}`);
+  if (!response.ok) {
+    throw new Error(`Stripe: ${response.status} ${await response.text()}`);
   }
-  const session = (await res.json()) as { url: string };
-  return { reference, url: session.url, demo: false };
+  const session = (await response.json()) as {
+    id?: string;
+    url?: string | null;
+    payment_intent?: string | null;
+  };
+  if (!session.id || !session.url) {
+    throw new Error("Stripe: session ou URL de paiement absente de la réponse");
+  }
+  return {
+    reference: input.reference,
+    provider: "stripe",
+    providerSessionId: session.id,
+    providerTransactionId: session.payment_intent ?? null,
+    url: session.url,
+    demo: false,
+    amount: input.totalCents,
+    currency: "EUR",
+  };
 }
-
-// --- CinetPay (https://docs.cinetpay.com) ---
 
 async function cinetpaySession(
   input: CheckoutInput,
-  reference: string,
   apiKey: string,
   siteId: string,
 ): Promise<CheckoutSession> {
-  // CinetPay encaisse en XOF/XAF : conversion EUR → XOF à taux fixe ici,
-  // à remplacer par la devise du marché une fois le multi-devises en place.
-  const XOF_PER_EUR = 655.957;
-  const amountXof = Math.ceil((input.totalEur * XOF_PER_EUR) / 5) * 5; // multiple de 5 exigé
-
-  const res = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
+  const amountXof = xofFromEurCents(input.totalCents);
+  const response = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       apikey: apiKey,
       site_id: siteId,
-      transaction_id: reference,
+      transaction_id: input.reference,
       amount: amountXof,
       currency: "XOF",
-      description: `Commande PrivDrop ${reference}`,
+      description: `Commande PrivDrop ${input.reference}`,
       customer_name: input.customer.name,
       customer_email: input.customer.email,
       customer_phone_number: input.customer.phone,
       customer_address: input.customer.address,
       customer_city: input.customer.city,
       customer_country: input.customer.country,
-      return_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(reference)}`,
+      return_url: `${input.origin}/commande/confirmation?ref=${encodeURIComponent(input.reference)}`,
       notify_url: `${input.origin}/api/webhooks/cinetpay`,
       channels: "MOBILE_MONEY",
     }),
+    signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) {
-    throw new Error(`CinetPay: ${res.status} ${await res.text()}`);
+  if (!response.ok) {
+    throw new Error(`CinetPay: ${response.status} ${await response.text()}`);
   }
-  const payload = (await res.json()) as { data?: { payment_url?: string } };
+  const payload = (await response.json()) as {
+    data?: { payment_url?: string; payment_token?: string };
+  };
   if (!payload.data?.payment_url) {
     throw new Error("CinetPay: payment_url absent de la réponse");
   }
-  return { reference, url: payload.data.payment_url, demo: false };
+  return {
+    reference: input.reference,
+    provider: "cinetpay",
+    providerSessionId: payload.data.payment_token ?? input.reference,
+    providerTransactionId: input.reference,
+    url: payload.data.payment_url,
+    demo: false,
+    amount: amountXof,
+    currency: "XOF",
+  };
 }

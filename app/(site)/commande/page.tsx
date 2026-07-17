@@ -12,13 +12,11 @@ import type { PublicUser } from "@/lib/users-server";
 
 // Checkout : coordonnées de livraison + choix du moyen de paiement.
 // La session est créée côté serveur (/api/checkout) qui relit les prix du
-// catalogue ; sans clés Stripe/CinetPay configurées, le flux tourne en mode
-// démo et redirige directement vers la confirmation.
+// catalogue ; le panier n'est vidé qu'après confirmation serveur du paiement.
 
 const paymentMethods: { id: PaymentMethod; label: string; via: string }[] = [
   { id: "card", label: "Carte bancaire · Apple Pay · Google Pay", via: "via Stripe" },
   { id: "momo", label: "Orange Money · MTN MoMo · Wave", via: "via CinetPay" },
-  { id: "paypal", label: "PayPal", via: "" },
 ];
 
 const emptyCustomer = {
@@ -41,7 +39,7 @@ const fields: { key: keyof typeof emptyCustomer; label: string; type: string; sp
 
 export default function CommandePage() {
   const router = useRouter();
-  const { lines, subtotalEur, clear } = useCart();
+  const { lines, subtotalEur } = useCart();
   const [method, setMethod] = useState<PaymentMethod>("card");
   const [customer, setCustomer] = useState(emptyCustomer);
   const [submitting, setSubmitting] = useState(false);
@@ -177,7 +175,6 @@ export default function CommandePage() {
           country: customer.country,
         },
       });
-      clear();
       if (data.demo) {
         router.push(new URL(data.url).pathname + new URL(data.url).search);
       } else {

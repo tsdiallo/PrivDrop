@@ -32,8 +32,13 @@ const badgeStyles: Record<string, { label: string; className: string }> = {
 const reassurance = [
   "Livraison suivie 10–20 jours, tracking sur ton compte",
   "Retours gratuits sous 30 jours",
-  "Paiement sécurisé : CB, Apple Pay, PayPal, Orange Money, MTN MoMo, Wave",
+  "Paiement sécurisé : CB, Apple Pay, Google Pay, Orange Money, MTN MoMo, Wave",
 ];
+
+/** Empêche une valeur administrable de fermer la balise script JSON-LD. */
+function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
 
 export default async function ProduitPage({ params }: Props) {
   const { slug } = await params;
@@ -42,7 +47,7 @@ export default async function ProduitPage({ params }: Props) {
 
   const badge = product.badge ? badgeStyles[product.badge] : null;
   const related = (await searchProducts({ cat: product.categorySlug }))
-    .filter((p) => p.id !== product.id)
+    .filter((candidate) => candidate.id !== product.id)
     .slice(0, 4);
 
   const jsonLd = {
@@ -52,7 +57,7 @@ export default async function ProduitPage({ params }: Props) {
         "@type": "Product",
         name: product.title,
         description: product.shortDescription || product.description,
-        image: product.images.map((i) => i.url),
+        image: product.images.map((image) => image.url),
         offers: {
           "@type": "Offer",
           priceCurrency: "EUR",
@@ -92,7 +97,7 @@ export default async function ProduitPage({ params }: Props) {
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <nav className="text-sm text-bone-300">
         <Link href="/produits" className="hover:text-bone-100">
@@ -111,7 +116,6 @@ export default async function ProduitPage({ params }: Props) {
             background: `radial-gradient(circle at 50% 35%, ${product.art.from}, ${product.art.to} 75%)`,
           }}
         >
-          {/* Placeholder visuel : galerie photo produit à l'intégration des assets. */}
           <span aria-hidden className="select-none font-display text-[12rem] text-bone-100/80">
             {product.art.glyph}
           </span>
@@ -168,8 +172,8 @@ export default async function ProduitPage({ params }: Props) {
             Complète ta panoplie
           </h2>
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-            {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {related.map((relatedProduct) => (
+              <ProductCard key={relatedProduct.id} product={relatedProduct} />
             ))}
           </div>
         </section>

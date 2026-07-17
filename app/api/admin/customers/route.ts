@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-
-// Module Clients : liste avec agrégats (commandes, total dépensé) pour la
-// segmentation simple. Les montants ne comptent que les commandes encaissées.
+import { centsToEur } from "@/lib/money";
 
 export async function GET(request: NextRequest) {
   if (!(await isAuthenticated(request))) {
@@ -17,30 +15,29 @@ export async function GET(request: NextRequest) {
     },
     orderBy: { createdAt: "desc" },
   });
-
-  // Commandes rattachées par compte OU par e-mail (commandes invité).
   const orders = await db.order.findMany({
     where: { status: { in: ["paid", "shipped", "delivered"] } },
-    select: { userId: true, custEmail: true, totalEur: true },
+    select: { userId: true, custEmail: true, totalCents: true },
   });
 
-  const customers = users.map((u) => {
+  const customers = users.map((user) => {
     const mine = orders.filter(
-      (o) => o.userId === u.id || o.custEmail.toLowerCase() === u.email,
+      (order) =>
+        order.userId === user.id || order.custEmail.toLowerCase() === user.email.toLowerCase(),
     );
-    const spent = mine.reduce((sum, o) => sum + o.totalEur, 0);
-    const home = u.addresses[0];
+    const spentCents = mine.reduce((sum, order) => sum + order.totalCents, 0);
+    const home = user.addresses[0];
     return {
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      createdAt: u.createdAt.toISOString(),
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      createdAt: user.createdAt.toISOString(),
       city: home?.city ?? null,
       country: home?.country ?? null,
       orderCount: mine.length,
-      totalSpentEur: Math.round(spent * 100) / 100,
-      reviewCount: u._count.reviews,
-      wishlistCount: u._count.wishlist,
+      totalSpentEur: centsToEur(spentCents),
+      reviewCount: user._count.reviews,
+      wishlistCount: user._count.wishlist,
     };
   });
 

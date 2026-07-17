@@ -1,6 +1,3 @@
-// Journal d'activité admin : chaque mutation critique (produit, fournisseur,
-// commande, réglages) laisse une trace qui/quoi/avant/après.
-
 import { db } from "./db";
 
 export interface AuditEntry {
@@ -14,6 +11,7 @@ export interface AuditEntry {
 }
 
 export async function logAudit(input: {
+  actor?: string;
   action: "create" | "update" | "archive" | "status" | "settings" | "import";
   entity: "product" | "supplier" | "link" | "order" | "settings";
   entityId: string;
@@ -24,6 +22,7 @@ export async function logAudit(input: {
   try {
     await db.auditLog.create({
       data: {
+        actor: input.actor?.trim() || "admin",
         action: input.action,
         entity: input.entity,
         entityId: input.entityId,
@@ -32,9 +31,8 @@ export async function logAudit(input: {
         after: input.after !== undefined ? JSON.stringify(input.after) : null,
       },
     });
-  } catch (err) {
-    // Le journal ne doit jamais faire échouer l'action métier.
-    console.error("audit:", err);
+  } catch (error) {
+    console.error("audit:", error);
   }
 }
 
@@ -43,13 +41,13 @@ export async function listAudit(limit = 100): Promise<AuditEntry[]> {
     orderBy: { createdAt: "desc" },
     take: limit,
   });
-  return rows.map((r) => ({
-    id: r.id,
-    createdAt: r.createdAt.toISOString(),
-    actor: r.actor,
-    action: r.action,
-    entity: r.entity,
-    entityId: r.entityId,
-    summary: r.summary,
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt.toISOString(),
+    actor: row.actor,
+    action: row.action,
+    entity: row.entity,
+    entityId: row.entityId,
+    summary: row.summary,
   }));
 }
