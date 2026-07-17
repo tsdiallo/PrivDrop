@@ -15,12 +15,13 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout validated deployment source
+        uses: actions/checkout@v4
         with:
-          ref: main
+          ref: agent/code-review-bugfixes
           fetch-depth: 0
 
-      - name: Create compressed source chunks
+      - name: Create compressed source bundle
         shell: bash
         run: |
           python3 <<'PY'
@@ -48,6 +49,8 @@ jobs:
                   archive.add(path, arcname=rel, recursive=False)
 
           raw = buffer.getvalue()
+          Path("/tmp/privdrop-source.tar.gz").write_bytes(raw)
+
           encoded = base64.b64encode(raw).decode("ascii")
           chunk_size = 18000
           chunks = [encoded[i:i + chunk_size] for i in range(0, len(encoded), chunk_size)]
@@ -67,9 +70,18 @@ jobs:
           print(manifest)
           PY
 
-      - name: Publish chunks on deployment branch
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: privdrop-vercel-source
+          path: /tmp/privdrop-source.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Publish transfer metadata on deployment branch
         shell: bash
         run: |
+          source_sha="$(git rev-parse HEAD)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin deploy/vercel-neon
@@ -77,10 +89,9 @@ jobs:
           rm -rf .vercel-bundle
           mkdir -p .vercel-bundle
           cp -R /tmp/vercel-bundle/. .vercel-bundle/
+          printf '%s\n' "${GITHUB_RUN_ID}" > .vercel-bundle/run-id.txt
+          printf '%s\n' "${source_sha}" > .vercel-bundle/source-sha.txt
+          printf '%s\n' "agent/code-review-bugfixes" > .vercel-bundle/source-ref.txt
           git add .vercel-bundle
-          if git diff --cached --quiet; then
-            echo "Bundle unchanged"
-            exit 0
-          fi
           git commit -m "chore: publish private Vercel source bundle"
           git push origin HEAD:deploy/vercel-neon
