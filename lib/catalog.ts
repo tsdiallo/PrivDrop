@@ -101,9 +101,9 @@ export async function searchProducts(options: {
       ...(q
         ? {
             OR: [
-              { title: { contains: q } },
-              { description: { contains: q } },
-              { category: { title: { contains: q } } },
+              { title: { contains: q, mode: "insensitive" } },
+              { description: { contains: q, mode: "insensitive" } },
+              { category: { title: { contains: q, mode: "insensitive" } } },
             ],
           }
         : {}),

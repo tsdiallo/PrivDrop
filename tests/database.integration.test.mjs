@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { PrismaClient } from "@prisma/client";
+import { assertNeonPreviewEnvironment } from "./neon-preview-guard.mjs";
 
-if (process.env.PRIVDROP_TEST_TARGET !== "neon-preview") {
-  throw new Error(
-    "Integration tests require PRIVDROP_TEST_TARGET=neon-preview.",
-  );
-}
+assertNeonPreviewEnvironment(process.env);
 
 const db = new PrismaClient();
 
