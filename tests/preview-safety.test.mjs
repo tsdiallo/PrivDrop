@@ -6,9 +6,9 @@ import { assertNeonPreviewEnvironment } from "./neon-preview-guard.mjs";
 const previewEnv = {
   PRIVDROP_TEST_TARGET: "neon-preview",
   DATABASE_URL:
-    "postgresql://user:password@ep-square-fire-aqcbcc78-pooler.us-east-2.aws.neon.tech/neondb",
+    "postgresql://ep-square-fire-aqcbcc78-pooler.us-east-2.aws.neon.tech/neondb",
   DIRECT_URL:
-    "postgresql://user:password@ep-square-fire-aqcbcc78.us-east-2.aws.neon.tech/neondb",
+    "postgresql://ep-square-fire-aqcbcc78.us-east-2.aws.neon.tech/neondb",
 };
 
 test("integration suite validates the approved Neon Preview endpoint", async () => {
@@ -34,9 +34,9 @@ test("Preview guard rejects the Neon main endpoint even with the Preview marker"
       assertNeonPreviewEnvironment({
         ...previewEnv,
         DATABASE_URL:
-          "postgresql://user:password@ep-divine-fire-aqpj63qy-pooler.us-east-2.aws.neon.tech/neondb",
+          "postgresql://ep-divine-fire-aqpj63qy-pooler.us-east-2.aws.neon.tech/neondb",
         DIRECT_URL:
-          "postgresql://user:password@ep-divine-fire-aqpj63qy.us-east-2.aws.neon.tech/neondb",
+          "postgresql://ep-divine-fire-aqpj63qy.us-east-2.aws.neon.tech/neondb",
       }),
     /approved Neon Preview endpoint/,
   );
@@ -55,7 +55,7 @@ test("Preview guard rejects a lookalike hostname outside Neon", () => {
       assertNeonPreviewEnvironment({
         ...previewEnv,
         DIRECT_URL:
-          "postgresql://user:password@ep-square-fire-aqcbcc78.example/neondb",
+          "postgresql://ep-square-fire-aqcbcc78.example/neondb",
       }),
     /approved Neon Preview endpoint/,
   );
